@@ -88,6 +88,7 @@ def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
     真实浏览器会通过 <script module> 继续加载 SPA（资源路径均来自 index.html）；
     社交爬虫只读 <head>，因此能拿到文章级 og:title/description/image。
     """
+    site = get_settings().site_url.rstrip("/")
     title = _escape(doc.title or "")
     description = _escape(doc.summary or doc.title or "")
     assets = _spa_skeleton()
@@ -97,7 +98,8 @@ def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<link rel="icon" href="/favicon.svg"/>
+<link rel="icon" type="image/png" sizes="192x192" href="{site}/favicon-192x192.png"/>
+<link rel="apple-touch-icon" href="{site}/apple-touch-icon.png"/>
 <meta name="robots" content="index,follow"/>
 <meta name="description" content="{description}"/>
 <meta property="og:type" content="article"/>
@@ -106,6 +108,8 @@ def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
 <meta property="og:description" content="{description}"/>
 <meta property="og:url" content="{_escape(doc_url)}"/>
 <meta property="og:image" content="{_escape(og_image)}"/>
+<meta property="og:image:secure_url" content="{_escape(og_image)}"/>
+<meta property="og:image:type" content="image/jpeg"/>
 <meta property="og:image:width" content="{OG_IMAGE_WIDTH}"/>
 <meta property="og:image:height" content="{OG_IMAGE_HEIGHT}"/>
 <meta property="og:image:alt" content="{title}"/>
@@ -114,6 +118,7 @@ def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
 <meta name="twitter:title" content="{title}"/>
 <meta name="twitter:description" content="{description}"/>
 <meta name="twitter:image" content="{_escape(og_image)}"/>
+<link rel="image_src" href="{_escape(og_image)}"/>
 {assets}
 <title>{title}</title>
 </head>
