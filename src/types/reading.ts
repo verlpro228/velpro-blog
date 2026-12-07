@@ -18,6 +18,7 @@ export interface StarredDocItem {
 export interface ReadingState {
   history: ReadingHistoryItem[]
   starred: StarredDocItem[]
+  likedIds: string[]
   progressMap: Record<string, number>
 }
 
@@ -25,5 +26,6 @@ export interface ReadingState {
 export interface ReadingSyncPayload {
   history: ReadingHistoryItem[]
   starredIds: string[]
+  likedIds: string[]
   progressMap: Record<string, number>
 }

@@ -49,11 +49,11 @@ Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负�
 - **液态玻璃视觉** — 顶部导航（玻璃胶囊选中态）、统计/特性/路径卡片、Hero 按钮统一采用半透明模糊玻璃质感，深浅色分别适配
 - **站点统计页** — `/stats` 面向访客的公开数据透明页：内容规模、总浏览/点赞、浏览量 Top 10、标签分布、近 12 个月产出趋势（实时查询，接口禁缓存）
 - **知识库** — Fuse.js 全文检索（标题 / 标签 / **正文**，命中片段高亮预览）、Markdown 渲染与代码高亮、目录导航（TOC，小屏内嵌折叠 / 大屏右侧吸附）、阅读进度追踪、断点续读、代码一键复制、图片灯箱、上一篇/下一篇与相关阅读
-- **AI 能力** — 文章一键 **AI 要点总结**（文章头部按钮 / 右上角胶囊双入口，流式生成、一键复制，摘要可收起并随时再次展开）；AI 助手与 AI 总结悬浮球支持**拖拽停靠**（左右磁吸轨道、位置记忆、同轨道自动避让），AI 助手在知识库页**自动关联当前文章**，可就内容直接提问（边读边问）
+- **AI 能力** — 文章一键 **AI 要点总结**（文章头部按钮 / 右上角胶囊双入口，流式生成、一键复制，摘要可收起并随时再次展开；总结与当前文章绑定，切文不串台）；AI 助手与 AI 总结悬浮球打开时分别固定在**右下角 / 右上角**，支持全窗口拖拽，下次打开回到各自角落；AI 助手在知识库页**自动关联当前文章**，可就内容直接提问（边读边问）
 - **标签体系** — 文章与列表中的标签可点击筛选，归档页提供标签云总览
-- **阅读足迹** — 最近阅读、文章收藏与断点续读进度均存服务端（按匿名访客 ID），换浏览器、清缓存不丢；支持单条删除与一键清空
+- **阅读足迹** — 最近阅读、文章收藏、点赞状态与断点续读进度均存服务端（按匿名访客 ID），换浏览器、清缓存不丢；支持单条删除与一键清空
 - **全局命令面板** — 任意页面 `Ctrl+K` 或点击导航栏搜索按钮唤起，键盘上下选择、回车直达文章，支持正文级匹配与片段预览
-- **内容互动** — 阅读量自动上报、文章点赞（可取消，乐观更新点击即时反馈）与收藏、基于 GitHub Discussions 的评论（Giscus，按文档独立讨论串、懒加载）、留言板、全文输出 RSS 2.0 订阅（每篇独立链接）
+- **内容互动** — 阅读量自动上报、文章点赞（按访客幂等，重复点击不重复计数，支持取消，乐观更新点击即时反馈）与收藏、基于 GitHub Discussions 的评论（Giscus，按文档独立讨论串、懒加载）、留言板、全文输出 RSS 2.0 订阅（每篇独立链接）
 - **归档与友链** — 文档按年份时间线归档、独立友链页与申请指引
 - **可分享的文章链接** — 每篇文章有独立 URL（`/knowledge/:id`），刷新、收藏、浏览器前进后退均可还原；旧版 `#/` 链接会自动重定向，不会失效；服务端按文章注入 Open Graph meta（标题 / 摘要 / 配图），社交爬虫不执行 JS 也能抓到卡片
 - **多格式导出** — 任意文档一键导出 Markdown / PDF / JSON；PDF 由前端按 A4 分页合成，避免跨页截断文字
@@ -273,7 +273,7 @@ python scripts/seed_content.py
 | `PUT`    | `/api/docs/{id}`                | 更新文档                           | ✅         |
 | `DELETE` | `/api/docs/{id}`                | 删除文档                           | ✅         |
 | `POST`   | `/api/docs/{id}/view`           | 阅读量 +1                          | -          |
-| `POST`   | `/api/docs/{id}/like`           | 点赞 +1                            | -          |
+| `POST`   | `/api/docs/{id}/like`           | 点赞/取消点赞（按访客幂等，需 `X-Visitor-Id`） | - |
 | `GET`    | `/api/projects`                 | 前台项目列表（仅展示开关开启的）   | -          |
 | `GET`    | `/api/projects/manage`          | 全部项目（含隐藏），后台使用       | ✅         |
 | `POST`   | `/api/projects`                 | 新建项目                           | ✅         |
@@ -294,7 +294,7 @@ python scripts/seed_content.py
 | `DELETE` | `/api/links/applications/{id}`  | 删除友链申请                       | ✅         |
 | `GET`    | `/api/stats`                    | 后台看板统计（概览 / Top 榜 / 标签 / 月度 / 今日 / 按日趋势） | ✅ |
 | `GET`    | `/api/stats/public`             | 前台统计页公开口径（不含草稿数，禁缓存）    | - |
-| `GET`    | `/api/reading/state`            | 当前访客的阅读历史 / 收藏 / 进度（需 `X-Visitor-Id` 头） | - |
+| `GET`    | `/api/reading/state`            | 当前访客的阅读历史 / 收藏 / 点赞 / 进度（需 `X-Visitor-Id` 头） | - |
 | `POST`   | `/api/reading/read`             | 记录一次阅读                          | -          |
 | `PUT`    | `/api/reading/star`             | 收藏 / 取消收藏                       | -          |
 | `PUT`    | `/api/reading/progress`         | 上报阅读进度                          | -          |
@@ -328,14 +328,12 @@ velpro-blog/
 │   └── index.py              # Vercel Python 入口，导出 FastAPI app
 ├── backend/                  # 后端（FastAPI）
 │   ├── app/
-│   │   ├── routers/          # 路由模块：auth / docs / ai / projects / friend_links / profile / stats / reading / rss / sitemap / og
-│   │   ├── rate_limit.py     # 进程内滑动窗口限流（登录 / 公开写接口）
-│   │   ├── config.py         # pydantic-settings 环境配置
-│   │   ├── database.py       # SQLAlchemy 引擎 / 连接池 / Session
-│   │   ├── models/           # 数据模型：Doc / DocViewDaily / VisitorDocState / User / Project / SiteProfile / FriendLink
-│   │   ├── schemas.py        # Pydantic 请求模型与统一响应 ok()
-│   │   ├── security.py       # JWT 签发校验 + Argon2 密码哈希
-│   │   └── main.py           # 应用入口：中间件 / 异常处理 / 路由注册 / 自动建表
+│   │   ├── core/             # 基础设施：config / database / security / deps / rate_limit / responses / errors / bootstrap
+│   │   ├── models/           # ORM 模型：Doc / DocViewDaily / VisitorDocState / User / Project / SiteProfile / FriendLink
+│   │   ├── schemas/          # Pydantic 契约：按业务分文件（auth / doc / reading / ...）
+│   │   ├── services/         # 业务逻辑：auth / docs / reading / stats / feed / ...
+│   │   ├── routers/          # 路由层：auth / docs / ai / projects / friend_links / profile / stats / reading / rss / sitemap / og
+│   │   └── main.py           # 应用装配：中间件 / 异常处理 / 路由注册 / 生命周期
 │   └── certs/                # 数据库 CA 证书目录
 ├── scripts/                  # 数据脚本（静态文档种子 / 导出 / 导入 / 数据库备份）
 ├── public/                   # 静态资源（含 robots.txt 与分享配图 og-cover.jpg）
@@ -364,6 +362,14 @@ velpro-blog/
 ├── vite.config.ts            # Vite 配置（代理 / 分包 / 自动导入）
 └── package.json
 ```
+
+> **数据库字段（访客阅读状态）**：`visitor_doc_state` 以 `(visitor_id, doc_id)` 为联合主键，按匿名访客维度保存阅读历史（`read_at`）、收藏（`starred`）、点赞（`liked`）与断点进度（`progress`）；`docs.likes` 全局计数由点赞状态派生，重复点赞不会重复累加。新环境部署或升级到点赞服务端化版本时，若表已存在需手动执行以下幂等 DDL（`create_all` 不会给已有表补列）：
+>
+> ```sql
+> ALTER TABLE visitor_doc_state
+>   ADD COLUMN liked TINYINT(1) NOT NULL DEFAULT 0 AFTER starred_at,
+>   ADD COLUMN liked_at BIGINT NULL AFTER liked;
+> ```
 
 ## 🔀 页面路由
 

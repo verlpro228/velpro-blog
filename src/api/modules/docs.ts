@@ -39,6 +39,6 @@ export async function reportDocViewApi(id: string) {
 }
 
 export async function likeDocApi(id: string, liked = true) {
-  const response = await http.post<ApiResponse<{ likes: number }>>(`/docs/${id}/like`, { liked })
-  return response.data.data.likes
+  const response = await http.post<ApiResponse<{ likes: number; liked: boolean }>>(`/docs/${id}/like`, { liked })
+  return response.data.data
 }

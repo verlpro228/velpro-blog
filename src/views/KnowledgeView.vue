@@ -41,6 +41,10 @@ const route = useRoute()
 const router = useRouter()
 const articleContainerRef = ref<HTMLElement | null>(null)
 
+// 阅读历史 / 收藏 / 进度以服务端为数据源：setup 阶段就发起拉取（首次接入会先把本机旧记录合并上报），
+// 不要等到 onMounted，让侧栏尽早已服务端数据渲染
+void readingStore.hydrate()
+
 // ===== 文章独立 URL（/knowledge/:id）与 store 双向同步 =====
 function readRouteDocId() {
   const id = route.params.id
@@ -332,8 +336,8 @@ const saveProgress = useDebounceFn((percent: number) => {
 
   if (docId) {
     readingStore.saveProgress(docId, percent)
-  }
-}, 1500)
+    }
+  }, 3000)
 
 watch(progress, (value) => {
   if (currentDoc.value) {
@@ -431,15 +435,23 @@ const handleWindowResize = () => {
 // Fuse 全文重索引产生的瞬态结果互相触发，导致上一篇/下一篇被莫名弹回，已移除；
 // 过滤只影响左侧列表，右侧正文始终跟随路由参数。
 
+// 阅读记录必须 immediate：activeDocId 从 localStorage 恢复时，下面这个 watch
+// 建立前 id 就已有值；不 immediate 首次打开永远不会上报，服务端 history 一直为空。
+watch(
+  () => currentDoc.value?.id,
+  (docId) => {
+    if (docId && currentDoc.value) {
+      readingStore.recordRead(currentDoc.value)
+    }
+  },
+  { immediate: true },
+)
+
 watch(
   () => currentDoc.value?.id,
   (docId) => {
     if (!docId) {
       return
-    }
-
-    if (currentDoc.value) {
-      readingStore.recordRead(currentDoc.value)
     }
 
     // 切换文档：终止进行中的总结请求，恢复该文档的已有摘要
@@ -474,9 +486,6 @@ watch(renderedContent, async () => {
 })
 
 onMounted(() => {
-  // 阅读历史 / 收藏 / 进度以服务端为数据源：挂载时拉一次（首次接入会先把本机旧记录合并上报）
-  void readingStore.hydrate()
-
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
   window.addEventListener('resize', handleWindowResize)
 

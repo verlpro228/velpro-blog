@@ -1,12 +1,13 @@
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
-from ..core.deps import get_current_user, get_db
+from ..core.deps import get_current_user, get_db, get_visitor_id
 from ..core.rate_limit import SlidingWindowLimiter, limit_requests
 from ..core.responses import ok
 from ..models import User
 from ..schemas import DocMutationPayload, LikePayload
 from ..services import docs as doc_service
+from ..services import reading as reading_service
 
 router = APIRouter()
 
@@ -72,8 +73,13 @@ def report_view(doc_id: str, db: Session = Depends(get_db)):
 
 
 @router.post("/{doc_id}/like", dependencies=[Depends(limit_requests(interaction_limiter, "like"))])
-def like_doc(doc_id: str, payload: LikePayload | None = None, db: Session = Depends(get_db)):
-    """点赞/取消点赞（客户端本地存储去重，公开文档才可赞）。liked=False 撤销点赞。"""
+def like_doc(
+    doc_id: str,
+    payload: LikePayload | None = None,
+    visitor_id: str = Depends(get_visitor_id),
+    db: Session = Depends(get_db),
+):
+    """点赞/取消点赞：按访客幂等，重复点击不会重复累加全局计数。"""
     # 兼容旧客户端：不带 body 视为点赞
     liked = payload.liked if payload is not None else True
-    return ok({"likes": doc_service.set_like(db, doc_id, liked)})
+    return ok(reading_service.set_like(db, visitor_id, doc_id, liked))

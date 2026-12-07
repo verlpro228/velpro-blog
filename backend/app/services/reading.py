@@ -50,8 +50,12 @@ def _get_or_create(db: Session, visitor_id: str, doc_id: str) -> VisitorDocState
 
 def _drop_if_empty(db: Session, row: VisitorDocState) -> None:
     """三项状态都为空时整行删除，避免留下毫无意义的空记录。"""
-    if row.read_at is None and not row.starred and row.progress is None:
-        db.delete(row)
+    if row.read_at is None and not row.starred and not row.liked and row.progress is None:
+        if row in db.new:
+            # 刚 add 还没 INSERT：直接移出 session，delete 会报 "not persisted"
+            db.expunge(row)
+        else:
+            db.delete(row)
 
 
 def _prune_history(db: Session, visitor_id: str) -> None:
@@ -106,8 +110,14 @@ def serialize_state(db: Session, visitor_id: str) -> dict:
     progress_map = {
         state.doc_id: state.progress for state, _ in rows if state.progress is not None
     }
+    liked_ids = [state.doc_id for state, _ in rows if state.liked]
 
-    return {"history": history, "starred": starred, "progressMap": progress_map}
+    return {
+        "history": history,
+        "starred": starred,
+        "likedIds": liked_ids,
+        "progressMap": progress_map,
+    }
 
 
 def record_read(db: Session, visitor_id: str, doc_id: str) -> dict:
@@ -129,6 +139,32 @@ def set_star(db: Session, visitor_id: str, doc_id: str, starred: bool) -> dict:
     _drop_if_empty(db, row)
     _commit(db)
     return serialize_state(db, visitor_id)
+
+
+def set_like(db: Session, visitor_id: str, doc_id: str, liked: bool) -> dict:
+    """点赞/取消点赞：按访客幂等，重复点赞不会重复累加全局计数。"""
+    _ensure_published(db, doc_id)
+    doc = db.get(Doc, doc_id)
+    row = _get_or_create(db, visitor_id, doc_id)
+    was_liked = bool(row.liked)
+    # 下面 _drop_if_empty 可能删除该行：删除后再读 row.liked 会触发
+    # "Instance is not persisted"，所以先把最终结果留在普通变量里
+    next_liked = liked
+
+    if liked and not was_liked:
+        row.liked = 1
+        row.liked_at = now_ms()
+        doc.likes = doc.likes + 1
+    elif not liked and was_liked:
+        row.liked = 0
+        row.liked_at = None
+        doc.likes = max(0, doc.likes - 1)
+        next_liked = False
+
+    _drop_if_empty(db, row)
+    _commit(db)
+    db.refresh(doc)
+    return {"likes": doc.likes, "liked": next_liked}
 
 
 def save_progress(db: Session, visitor_id: str, doc_id: str, percent: int) -> dict:
@@ -185,6 +221,7 @@ def merge_state(db: Session, visitor_id: str, payload: ReadingSyncPayload) -> di
     incoming_ids = (
         {item.id for item in payload.history}
         | set(payload.starredIds)
+        | set(payload.likedIds)
         | set(payload.progressMap)
     )
 
@@ -212,6 +249,16 @@ def merge_state(db: Session, visitor_id: str, payload: ReadingSyncPayload) -> di
         if not row.starred:
             row.starred = 1
             row.starred_at = now
+
+    for doc_id in payload.likedIds:
+        if doc_id not in valid_ids:
+            continue
+        row = _get_or_create(db, visitor_id, doc_id)
+        if not row.liked:
+            row.liked = 1
+            row.liked_at = now
+            doc = db.get(Doc, doc_id)
+            doc.likes = doc.likes + 1
 
     for doc_id, percent in payload.progressMap.items():
         if doc_id not in valid_ids:

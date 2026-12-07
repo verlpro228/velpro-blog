@@ -21,6 +21,7 @@ interface ReadingSnapshot {
   history: ReadingHistoryItem[]
   starredIds: string[]
   starredDocs: StarredDocItem[]
+  likedIds: string[]
   progressMap: Record<string, number>
 }
 
@@ -33,9 +34,12 @@ export const useReadingStore = defineStore('reading', {
     history: [] as ReadingHistoryItem[],
     starredIds: [] as string[],
     starredDocs: [] as StarredDocItem[],
+    likedIds: [] as string[],
     progressMap: {} as Record<string, number>,
     // 是否已从服务端拉取过（不持久化）
     hydrated: false,
+    // 是否已尝试过首次同步（不持久化）：失败也置位，避免写操作被反复重试的 hydrate 卡死
+    hydrateAttempted: false,
   }),
   getters: {
     starredSet(state) {
@@ -48,6 +52,7 @@ export const useReadingStore = defineStore('reading', {
       this.history = state.history
       this.starredDocs = state.starred
       this.starredIds = state.starred.map((item) => item.id)
+      this.likedIds = state.likedIds ?? []
       this.progressMap = state.progressMap
     },
 
@@ -56,6 +61,7 @@ export const useReadingStore = defineStore('reading', {
         history: [...this.history],
         starredIds: [...this.starredIds],
         starredDocs: [...this.starredDocs],
+        likedIds: [...this.likedIds],
         progressMap: { ...this.progressMap },
       }
     },
@@ -64,6 +70,7 @@ export const useReadingStore = defineStore('reading', {
       this.history = snapshot.history
       this.starredIds = snapshot.starredIds
       this.starredDocs = snapshot.starredDocs
+      this.likedIds = snapshot.likedIds ?? []
       this.progressMap = snapshot.progressMap
     },
 
@@ -71,10 +78,10 @@ export const useReadingStore = defineStore('reading', {
      * 启动时调用一次：
      * 1. 首次接入先把本机旧记录合并上报（不丢已有数据）；
      * 2. 再以后端返回的全量为准覆盖本地。
-     * 后端不可用时保留本地缓存降级展示，下次启动重试。
+     * 后端不可用时保留本地缓存降级展示，下次进入页面重试。
      */
     async hydrate() {
-      if (this.hydrated) {
+      if (this.hydrated || this.hydrateAttempted) {
         return
       }
 
@@ -87,12 +94,14 @@ export const useReadingStore = defineStore('reading', {
           const hasLocalData =
             this.history.length > 0 ||
             this.starredIds.length > 0 ||
+            this.likedIds.length > 0 ||
             Object.keys(this.progressMap).length > 0
 
           if (hasLocalData && !localStorage.getItem(SYNC_FLAG_KEY)) {
             await syncReadingApi({
               history: this.history,
               starredIds: this.starredIds,
+              likedIds: this.likedIds,
               progressMap: this.progressMap,
             })
           }
@@ -101,31 +110,47 @@ export const useReadingStore = defineStore('reading', {
           localStorage.setItem(SYNC_FLAG_KEY, '1')
           this.hydrated = true
         } catch {
-          // 静默失败：保留本地缓存，避免阅读侧栏因网络问题整块消失
+          // 静默失败：保留本地缓存，避免阅读侧栏因网络问题整块消失。
+          // 不置位 hydrated，下次刷新页面会重新尝试同步。
         } finally {
           hydratePromise = null
+          // 无论成败都标记「已尝试」：后续写操作直接放行，由写接口自身成败决定是否回滚
+          this.hydrateAttempted = true
         }
       })()
 
       return hydratePromise
     },
 
-    /** 记录一次阅读：本地乐观更新，再以服务端返回为准。 */
+    /** 记录一次阅读：先等 hydrate 完成（避免被服务端全量覆盖），再乐观更新并以服务端返回为准。 */
     recordRead(doc: Pick<KnowledgeDoc, 'id' | 'title'>) {
-      const snapshot = this.snapshot()
+      void this.hydrate().then(() => {
+        const snapshot = this.snapshot()
 
-      this.history = [
-        { id: doc.id, title: doc.title, readAt: Date.now() },
-        ...this.history.filter((item) => item.id !== doc.id),
-      ].slice(0, HISTORY_LIMIT)
+        this.history = [
+          { id: doc.id, title: doc.title, readAt: Date.now() },
+          ...this.history.filter((item) => item.id !== doc.id),
+        ].slice(0, HISTORY_LIMIT)
 
-      void recordReadApi(doc.id)
-        .then((state) => this.applyState(state))
-        .catch(() => this.restore(snapshot))
+        void recordReadApi(doc.id)
+          .then((state) => this.applyState(state))
+          .catch(() => this.restore(snapshot))
+      })
     },
 
     isStarred(docId: string) {
       return this.starredSet.has(docId)
+    },
+
+    /** 点赞状态：服务端为权威，本地数组只作离线缓存与乐观更新。 */
+    isLiked(docId: string) {
+      return this.likedIds.includes(docId)
+    },
+
+    setLikedLocal(docId: string, liked: boolean) {
+      this.likedIds = liked
+        ? [docId, ...this.likedIds.filter((id) => id !== docId)]
+        : this.likedIds.filter((id) => id !== docId)
     },
 
     /** 切换收藏；同步返回切换后的状态，失败时回滚。 */
@@ -144,7 +169,8 @@ export const useReadingStore = defineStore('reading', {
         this.starredDocs = this.starredDocs.filter((item) => item.id !== doc.id)
       }
 
-      void setStarApi(doc.id, next)
+      void this.hydrate()
+        .then(() => setStarApi(doc.id, next))
         .then((state) => this.applyState(state))
         .catch(() => this.restore(snapshot))
 
@@ -164,7 +190,8 @@ export const useReadingStore = defineStore('reading', {
       }
 
       // 进度上报失败不回滚：下一次滚动会再次上报，语义上「最终一致」即可
-      void saveProgressApi(docId, rounded)
+      void this.hydrate()
+        .then(() => saveProgressApi(docId, rounded))
         .then((state) => this.applyState(state))
         .catch(() => undefined)
     },
@@ -173,7 +200,8 @@ export const useReadingStore = defineStore('reading', {
       const snapshot = this.snapshot()
       this.history = this.history.filter((item) => item.id !== docId)
 
-      void removeHistoryApi(docId)
+      void this.hydrate()
+        .then(() => removeHistoryApi(docId))
         .then((state) => this.applyState(state))
         .catch(() => this.restore(snapshot))
     },
@@ -182,14 +210,15 @@ export const useReadingStore = defineStore('reading', {
       const snapshot = this.snapshot()
       this.history = []
 
-      void clearHistoryApi()
+      void this.hydrate()
+        .then(() => clearHistoryApi())
         .then((state) => this.applyState(state))
         .catch(() => this.restore(snapshot))
     },
   },
   persist: {
     key: 'velpro_blog_reading',
-    pick: ['history', 'starredIds', 'starredDocs', 'progressMap'],
+    pick: ['history', 'starredIds', 'starredDocs', 'likedIds', 'progressMap'],
   },
 })
 

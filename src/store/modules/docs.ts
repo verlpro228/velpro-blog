@@ -10,8 +10,8 @@ import {
   updateDocApi,
 } from '@/api/modules/docs'
 import { DOC_INTERACTION_KEYS, STORAGE_KEYS } from '@/constants/app'
-import { getLocalStorage, setLocalStorage } from '@/utils/storage'
 import type { DocMutationPayload, KnowledgeDoc } from '@/types/content'
+import { useReadingStore } from './reading'
 
 interface DocsState {
   docs: KnowledgeDoc[]
@@ -25,8 +25,6 @@ interface DocsState {
   loadError: boolean
   saving: boolean
   lastFetchedAt: string
-  // 已点赞文档（localStorage 持久化，与 store 分开存）
-  likedDocIds: string[]
 }
 
 const sortDocs = (docs: KnowledgeDoc[]) =>
@@ -43,7 +41,6 @@ export const useDocsStore = defineStore('docs', {
     loadError: false,
     saving: false,
     lastFetchedAt: '',
-    likedDocIds: getLocalStorage<string[]>(DOC_INTERACTION_KEYS.likedDocs, []),
   }),
   getters: {
     currentDoc(state) {
@@ -155,41 +152,39 @@ export const useDocsStore = defineStore('docs', {
     },
 
     isDocLiked(docId: string) {
-      return this.likedDocIds.includes(docId)
+      return useReadingStore().isLiked(docId)
     },
 
     async likeDoc(docId: string, liked = true) {
-      // 幂等：已赞再赞 / 未赞再取消都不重复请求
-      if (this.isDocLiked(docId) === liked) {
+      const readingStore = useReadingStore()
+
+      // 幂等：服务端已按访客去重，本地状态一致时不再重复请求
+      if (readingStore.isLiked(docId) === liked) {
         return this.docs.find((doc) => doc.id === docId)?.likes ?? 0
       }
 
-      // 乐观更新：先改本地状态让 UI 即时反馈（远程库往返 1s+，不能等响应再渲染），失败再回滚
       const item = this.docs.find((doc) => doc.id === docId)
-      const previousLiked = !liked
       const previousLikes = item?.likes ?? 0
-      this.likedDocIds = liked
-        ? [...this.likedDocIds, docId]
-        : this.likedDocIds.filter((id) => id !== docId)
-      setLocalStorage(DOC_INTERACTION_KEYS.likedDocs, this.likedDocIds)
+
+      // 乐观更新：点赞状态交给 reading store（服务端权威 + 本地缓存），计数仍留在 docs store
+      readingStore.setLikedLocal(docId, liked)
       if (item) {
         item.likes = Math.max(0, previousLikes + (liked ? 1 : -1))
       }
 
       try {
-        const likes = await likeDocApi(docId, liked)
-        // 请求期间用户可能已再次点击（状态反转）：只校准仍与本请求意图一致的计数，避免覆盖最新状态
-        if (this.isDocLiked(docId) === liked && item) {
-          item.likes = likes
+        const result = await likeDocApi(docId, liked)
+        // 请求期间用户可能再次点击：只校准仍与本请求意图一致的计数
+        if (readingStore.isLiked(docId) === liked && item) {
+          item.likes = result.likes
         }
-        return likes
+        // 以服务端返回为准，兼容其他标签页的改动
+        readingStore.setLikedLocal(docId, result.liked)
+        return result.likes
       } catch (error) {
-        // 回滚：仅当期间状态未被再次操作时，避免吞掉用户的后续点击
-        if (this.isDocLiked(docId) === liked) {
-          this.likedDocIds = previousLiked
-            ? [...this.likedDocIds, docId]
-            : this.likedDocIds.filter((id) => id !== docId)
-          setLocalStorage(DOC_INTERACTION_KEYS.likedDocs, this.likedDocIds)
+        // 回滚：仅当期间状态未被再次操作时，避免吞掉用户后续点击
+        if (readingStore.isLiked(docId) === liked) {
+          readingStore.setLikedLocal(docId, !liked)
           if (item) {
             item.likes = previousLikes
           }

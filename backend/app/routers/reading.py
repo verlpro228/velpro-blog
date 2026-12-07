@@ -20,9 +20,13 @@ from ..services import reading as reading_service
 
 router = APIRouter()
 
-# 公开写接口：正常阅读行为很稀疏，60 次 / 分钟 / IP 足够宽松，又能拦住脚本刷库
-write_limiter = SlidingWindowLimiter(max_events=60, window_seconds=60)
-write_guard = Depends(limit_requests(write_limiter, "reading-write"))
+# 进度上报频率高，单独一组额度；阅读/收藏/历史操作稀疏，独立一组，
+# 避免滚动上报把额度吃满后，进入文章的阅读记录被 429 挡掉。
+progress_limiter = SlidingWindowLimiter(max_events=60, window_seconds=60)
+progress_guard = Depends(limit_requests(progress_limiter, "reading-progress"))
+
+state_limiter = SlidingWindowLimiter(max_events=30, window_seconds=60)
+state_guard = Depends(limit_requests(state_limiter, "reading-state"))
 
 
 @router.get("/state")
@@ -34,7 +38,7 @@ def get_state(
     return ok(reading_service.serialize_state(db, visitor_id))
 
 
-@router.post("/read", dependencies=[write_guard])
+@router.post("/read", dependencies=[state_guard])
 def record_read(
     payload: ReadingReadPayload,
     visitor_id: str = Depends(get_visitor_id),
@@ -44,7 +48,7 @@ def record_read(
     return ok(reading_service.record_read(db, visitor_id, payload.docId))
 
 
-@router.put("/star", dependencies=[write_guard])
+@router.put("/star", dependencies=[state_guard])
 def set_star(
     payload: ReadingStarPayload,
     visitor_id: str = Depends(get_visitor_id),
@@ -54,7 +58,7 @@ def set_star(
     return ok(reading_service.set_star(db, visitor_id, payload.docId, payload.starred))
 
 
-@router.put("/progress", dependencies=[write_guard])
+@router.put("/progress", dependencies=[progress_guard])
 def save_progress(
     payload: ReadingProgressPayload,
     visitor_id: str = Depends(get_visitor_id),
@@ -64,7 +68,7 @@ def save_progress(
     return ok(reading_service.save_progress(db, visitor_id, payload.docId, payload.percent))
 
 
-@router.delete("/history/{doc_id}", dependencies=[write_guard])
+@router.delete("/history/{doc_id}", dependencies=[state_guard])
 def remove_history(
     doc_id: str,
     visitor_id: str = Depends(get_visitor_id),
@@ -74,7 +78,7 @@ def remove_history(
     return ok(reading_service.remove_history(db, visitor_id, doc_id))
 
 
-@router.delete("/history", dependencies=[write_guard])
+@router.delete("/history", dependencies=[state_guard])
 def clear_history(
     visitor_id: str = Depends(get_visitor_id),
     db: Session = Depends(get_db),
@@ -83,7 +87,7 @@ def clear_history(
     return ok(reading_service.clear_history(db, visitor_id))
 
 
-@router.post("/sync", dependencies=[write_guard])
+@router.post("/sync", dependencies=[state_guard])
 def sync_state(
     payload: ReadingSyncPayload,
     visitor_id: str = Depends(get_visitor_id),

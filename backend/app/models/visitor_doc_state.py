@@ -5,7 +5,7 @@ from ..core.database import Base
 
 
 class VisitorDocState(Base):
-    """某个访客在某篇文档上的阅读状态：阅读历史 / 收藏 / 阅读进度三合一。
+    """某个访客在某篇文档上的阅读状态：阅读历史 / 收藏 / 点赞 / 阅读进度四合一。
 
     为什么合成一张表：
     - 联合主键（visitor_id + doc_id）天然去重，同一访客同一文档永远只有一行；
@@ -25,6 +25,10 @@ class VisitorDocState(Base):
 
     starred: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     starred_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+    # 点赞状态：访客维度去重，docs.likes 全局计数由此派生
+    liked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    liked_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     # 阅读进度百分比 0~100；读完（>=95）会被清成 NULL
     progress: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -37,4 +37,5 @@ class ReadingSyncPayload(BaseModel):
 
     history: list[ReadingHistoryItemPayload] = Field(default_factory=list, max_length=200)
     starredIds: list[str] = Field(default_factory=list, max_length=500)
+    likedIds: list[str] = Field(default_factory=list, max_length=500)
     progressMap: dict[str, int] = Field(default_factory=dict)
