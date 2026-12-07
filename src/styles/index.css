@@ -1829,7 +1829,8 @@ button {
 .ai-summary-fab-wrap {
   position: fixed;
   right: 16px;
-  top: 9rem;
+  /* 右上角，与右下角的 AI 助手分居上下；与 JS 的 defaultAnchor 一致，加载瞬间不跳位 */
+  top: 124px;
   /* 高于导航栏(z-50)与页面内容，避免拖到顶部后被遮挡、无法再抓取 */
   z-index: 88;
   touch-action: none;

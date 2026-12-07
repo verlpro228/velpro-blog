@@ -24,7 +24,8 @@ const {
   onPointerDown: onFabPointerDown,
   onClickCapture: onFabClickCapture,
 } = useDraggableFab(
-  { storageKey: STORAGE_KEYS.aiSummaryFabPos, defaultAnchor: { right: 16, bottom: -132 } },
+  // 打开即固定在右上角；拖动仍可自由摆放，下次进入会回到这里
+  { storageKey: STORAGE_KEYS.aiSummaryFabPos, defaultAnchor: { right: 16, top: 124 }, resetOnLoad: true },
   fabRef,
 )
 

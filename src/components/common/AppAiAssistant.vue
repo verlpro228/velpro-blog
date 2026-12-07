@@ -32,7 +32,7 @@ const messages = ref<AssistantMessage[]>([
 
 const enabled = import.meta.env.VITE_ENABLE_AI_ASSISTANT !== 'false'
 
-// 悬浮球可拖拽：位置记忆 + 左右磁吸停靠；提示气泡随停靠方向自动换边
+// 悬浮球可拖拽：每次打开固定在右侧底部（resetOnLoad），拖动仍可自由摆放；提示气泡随停靠方向自动换边
 const assistantEl = ref<HTMLElement | null>(null)
 const {
   side: assistantSide,
@@ -41,7 +41,7 @@ const {
   onPointerDown: onAssistantPointerDown,
   onClickCapture: onAssistantClickCapture,
 } = useDraggableFab(
-  { storageKey: STORAGE_KEYS.aiAssistantPos, defaultAnchor: { right: 24, bottom: 28 } },
+  { storageKey: STORAGE_KEYS.aiAssistantPos, defaultAnchor: { right: 16, bottom: 28 }, resetOnLoad: true },
   assistantEl,
 )
 

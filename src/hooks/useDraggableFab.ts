@@ -11,8 +11,14 @@ const EDGE_TOP_PX = 104
 interface FabDragOptions {
   /** localStorage 键：持久化 { x, y }（元素左上角的视口坐标） */
   storageKey: string
-  /** 无存档时的默认停靠位：距视口 right / bottom 的距离（px） */
-  defaultAnchor: { right: number; bottom: number }
+  /** 默认停靠位：距视口 right，以及 bottom（默认，贴底）或 top（贴顶，如右上角）之一 */
+  defaultAnchor: { right: number; bottom?: number; top?: number }
+  /**
+   * true：每次进入页面都回到 defaultAnchor，忽略历史坐标。
+   * 悬浮球数量多、位置容易互相压住时用它保证"打开就在右侧整齐排列"；
+   * 拖动能力不受影响，只是不再跨会话记住位置。
+   */
+  resetOnLoad?: boolean
 }
 
 /** 已挂载悬浮球登记表：重叠避让用（键 = storageKey） */
@@ -88,7 +94,7 @@ export function useDraggableFab(options: FabDragOptions, target: Ref<HTMLElement
 
   function restore() {
     let saved: { x?: number; y?: number } | null = null
-    try {
+    try { 
       saved = JSON.parse(localStorage.getItem(options.storageKey) ?? 'null')
     } catch {
       saved = null
@@ -100,13 +106,17 @@ export function useDraggableFab(options: FabDragOptions, target: Ref<HTMLElement
     if (!target.value) return
     measure()
 
-    // 自由模式：存档位置原样恢复（旧版轨道存档也是合法坐标），越界时夹回可用区间
-    pos.x = clampX(
-      typeof saved?.x === 'number'
-        ? saved.x
-        : window.innerWidth - options.defaultAnchor.right - size.w,
-    )
-    pos.y = clampY(typeof saved?.y === 'number' ? saved.y : window.innerHeight - options.defaultAnchor.bottom - size.h)
+    // 自由模式：存档位置原样恢复（旧版轨道存档也是合法坐标），越界时夹回可用区间。
+    // resetOnLoad 时忽略存档，直接用 defaultAnchor 排列，保证每次打开位置一致。
+    const savedX = options.resetOnLoad ? undefined : saved?.x
+    const savedY = options.resetOnLoad ? undefined : saved?.y
+    const { right, bottom, top } = options.defaultAnchor
+    // top 优先：右上角之类的贴顶停靠；否则按 bottom 从底部反算元素左上角
+    const defaultY =
+      typeof top === 'number' ? top : window.innerHeight - (bottom ?? 0) - size.h
+
+    pos.x = clampX(typeof savedX === 'number' ? savedX : window.innerWidth - right - size.w)
+    pos.y = clampY(typeof savedY === 'number' ? savedY : defaultY)
     resolveOverlap()
     placed.value = true
     register()
