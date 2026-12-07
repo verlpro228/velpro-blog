@@ -71,7 +71,7 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 - 图片点击打开灯箱预览。
 - 目录（TOC）提取 `h2~h4`：xl 断点右侧粘性常驻并高亮当前章节；小屏折叠在文章顶部。
 - 顶部阅读进度条；滚动时实时计算百分比。
-- 断点续读：阅读进度在 5%~95% 之间本地保存，再次进入提示「上次读到 x%」，可继续或从头开始；读到 95% 以上自动清除。
+- 断点续读：阅读进度在 5%~95% 之间保存到服务端（按匿名访客 ID），再次进入提示「上次读到 x%」，可继续或从头开始；读到 95% 以上自动清除。
 - 文章头部显示发布日期、标签数、预计阅读分钟数、阅读量、点赞、收藏、AI 总结、导出。
 - 底部上一篇 / 下一篇按列表顺序切换；相关阅读按共同标签数取前 2 篇。
 - 评论区基于 Giscus（GitHub Discussions），每篇文档一个独立讨论串，滚动接近时才懒加载，主题随站点深浅色切换。
@@ -80,8 +80,8 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 
 - **阅读量**：每个浏览器会话每篇只上报一次（sessionStorage 去重）。
 - **点赞**：可点赞 / 取消，服务端计数；前端乐观更新并本地记录已赞状态，失败自动回滚。
-- **收藏**：本地收藏文章，可在侧栏「我的收藏」查看。
-- **阅读足迹**：最近阅读最多 20 条，支持单条删除与一键清空。
+- **收藏**：服务端按匿名访客 ID 存储，可在侧栏「我的收藏」查看，跨页面、跨浏览器不丢。
+- **阅读足迹**：服务端存储最近 20 条，支持单条删除与一键清空；列表已过滤掉已删除 / 已转草稿的文档。
 
 **导出（纯前端）**
 
@@ -96,6 +96,7 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 - 文章有独立 URL，刷新、收藏、前进后退均可还原；文章确定后用 `router.replace` 补全地址栏，点击切文用 `push` 保留历史。
 - 旧版 Hash 链接（`/#/knowledge`）在路由初始化前自动重写为 History 路径。
 - 单篇文章会覆盖页面 title 与 description，提升搜索结果质量。
+- 文章 URL 由后端直出带文章级 OG meta 的 HTML，社交爬虫不执行 JS 也能抓到标题、摘要与配图（详见第 9 节）。
 
 ### 3.3 全局命令面板
 
@@ -204,8 +205,8 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 
 ### 5.2 数据看板 `/admin/dashboard`
 
-- 五张数字卡：已发布文档、草稿箱、项目数量、总浏览量、总点赞数。
-- 浏览量 Top 10 横向条形图、标签分布环形图、近 12 个月产出折线图。
+- 六张数字卡：已发布文档、草稿箱、项目数量、今日浏览、总浏览量、总点赞数。
+- 浏览量 Top 10 横向条形图、标签分布环形图、近 12 个月产出折线图、近 30 天按日浏览趋势折线图（缺失日期补 0，数据来自 `doc_view_daily`）。
 - 加载中显示旋转指示；无数据时展示引导文案。
 - ECharts 按需引入，深浅色文字显式适配。
 
@@ -267,6 +268,7 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 | `friend_links` | `id` | `name`、`url`、`description`、`avatar`、`sort_order`、`visible` | 已上架友链，后台可管理 |
 | `friend_link_applications` | `id` | `name`、`url`、`description`、`avatar`、`email`/`contact`、`status`、`reason` | 申请人候选；`status` 为 `pending` / `approved` / `rejected` |
 | `doc_view_daily` | `doc_id + view_date` | `count` | 按日聚合浏览量（非逐条日志），供按日趋势与今日浏览 |
+| `visitor_doc_state` | `visitor_id + doc_id` | `read_at`、`starred`、`starred_at`、`progress`、`updated_at` | 访客阅读状态三合一（历史 / 收藏 / 进度），联合主键天然去重；时间均为毫秒时间戳；文档删除时手动清理 |
 
 表结构由 SQLAlchemy 在应用启动时自动创建（`Base.metadata.create_all`），当前未引入迁移工具。
 
@@ -310,6 +312,13 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 | PUT | `/api/profile` | 更新站点资料 | 是 |
 | GET | `/api/stats` | 后台看板统计 | 是 |
 | GET | `/api/stats/public` | 前台公开统计（不含草稿数，禁缓存） | 否 |
+| GET | `/api/reading/state` | 当前访客的阅读历史 / 收藏 / 进度（需 `X-Visitor-Id` 头） | 否 |
+| POST | `/api/reading/read` | 记录一次阅读（返回裁剪后的全量状态） | 否 |
+| PUT | `/api/reading/star` | 收藏 / 取消收藏 | 否 |
+| PUT | `/api/reading/progress` | 上报阅读进度 | 否 |
+| DELETE | `/api/reading/history/{docId}` | 删除单条阅读记录 | 否 |
+| DELETE | `/api/reading/history` | 清空阅读记录 | 否 |
+| POST | `/api/reading/sync` | 首次接入：合并上报本机旧记录 | 否 |
 | GET | `/api/rss.xml` | RSS 2.0 全文订阅源（最近 50 篇） | 否 |
 | POST | `/api/ai/chat` | AI 流式对话（SSE 透传） | 服务端 Key |
 | GET | `/api/health` | 健康检查 | 否 |
@@ -348,7 +357,9 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 | `velpro_blog_ai_assistant_pos` | AI 助手悬浮球坐标 |
 | `velpro_blog_ai_summary_fab_pos` | AI 总结悬浮球坐标 |
 | `velpro_blog_liked_docs` | 已点赞文档 id |
-| `velpro_blog_reading` | 阅读历史、收藏、阅读进度 |
+| `velpro_blog_reading` | 阅读历史、收藏、阅读进度的**离线缓存**（真实数据源为服务端） |
+| `velpro_blog_visitor_id` | 匿名访客标识（UUID），阅读状态靠它归属到人 |
+| `velpro_blog_reading_synced` | 本机旧记录已合并上报服务端的标记 |
 | `velpro_blog_viewed_docs`（session） | 本会话已上报浏览量的文档 id |
 
 ---
@@ -360,6 +371,8 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 - `sitemap.xml` 运行时生成：7 个固定页面 + 全部已发布文章（含 `lastmod`）。
 - `robots.txt` 放行全站、屏蔽 `/admin` 与 `/login`，声明 sitemap 地址。
 - RSS 2.0：最近 50 篇已发布文章，全文放入 CDATA，每篇指向独立 URL。
+- **Open Graph 分享卡**：`/knowledge/:id` 由后端返回带文章级 `og:title` / `og:description` / `og:image` 的 HTML（社交爬虫不执行 JS，SPA 首次返回的 index.html 无法按文章区分）；真实浏览器仍会继续加载 SPA。站点级 `index.html` 同样声明了 `og:image`。
+- 分享配图为固定位图 `public/og-cover.jpg`（1200×630，约 180KB），并附带 `og:image:width/height/alt`、`og:image:secure_url`、`twitter:card=summary_large_image` 与旧式 `link rel="image_src"`；文章页 favicon 用位图绝对地址（飞书不认 SVG 图标）。
 - 页脚提供 RSS 与友链入口。
 
 ---
@@ -443,6 +456,8 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 7. **首页地球在小于 768px 时不渲染**：出于 GPU 与电量考虑主动卸载，移动端以渐变背景替代。
 8. **AI 功能依赖服务端 Key**：未配置 `LONGCAT_API_KEY` 时助手与总结不可用，博客其余功能正常。
 9. **纯静态托管不可用**：GitHub Pages 等不带后端的托管方式下，知识库、项目、介绍等依赖接口的内容无法加载。
+10. **国内 IM 的 PC 端聊天卡片不展示分享配图**：飞书、QQ、微信 PC 端聊天里的链接卡片只渲染站点图标 + 标题 + 描述，不使用 `og:image`（掘金等大站同样如此）；配图在飞书云文档、手机端卡片等场景才生效。站点侧已验证爬虫可正常取图（`og:image` 返回 200 / `image/jpeg`）。
+11. **阅读状态依赖本机匿名标识**：阅读历史 / 收藏 / 进度按 `localStorage` 里的匿名访客 ID 归属，换设备或清除站点数据会生成新标识、旧记录读不回来；服务端已有 `updated_at` 索引，但尚未实现定期清理长期不活跃的访客行。
 
 ---
 

@@ -10,6 +10,7 @@ from .friend_link import FriendLink, FriendLinkApplication
 from .project import Project
 from .site_profile import SiteProfile
 from .user import User
+from .visitor_doc_state import VisitorDocState
 
 __all__ = [
     "Doc",
@@ -19,4 +20,5 @@ __all__ = [
     "Project",
     "SiteProfile",
     "User",
+    "VisitorDocState",
 ]

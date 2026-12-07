@@ -51,11 +51,11 @@ Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负�
 - **知识库** — Fuse.js 全文检索（标题 / 标签 / **正文**，命中片段高亮预览）、Markdown 渲染与代码高亮、目录导航（TOC，小屏内嵌折叠 / 大屏右侧吸附）、阅读进度追踪、断点续读、代码一键复制、图片灯箱、上一篇/下一篇与相关阅读
 - **AI 能力** — 文章一键 **AI 要点总结**（文章头部按钮 / 右上角胶囊双入口，流式生成、一键复制，摘要可收起并随时再次展开）；AI 助手与 AI 总结悬浮球支持**拖拽停靠**（左右磁吸轨道、位置记忆、同轨道自动避让），AI 助手在知识库页**自动关联当前文章**，可就内容直接提问（边读边问）
 - **标签体系** — 文章与列表中的标签可点击筛选，归档页提供标签云总览
-- **阅读足迹** — 最近阅读与文章收藏（localStorage 本地留存），支持单条删除与一键清空
+- **阅读足迹** — 最近阅读、文章收藏与断点续读进度均存服务端（按匿名访客 ID），换浏览器、清缓存不丢；支持单条删除与一键清空
 - **全局命令面板** — 任意页面 `Ctrl+K` 或点击导航栏搜索按钮唤起，键盘上下选择、回车直达文章，支持正文级匹配与片段预览
 - **内容互动** — 阅读量自动上报、文章点赞（可取消，乐观更新点击即时反馈）与收藏、基于 GitHub Discussions 的评论（Giscus，按文档独立讨论串、懒加载）、留言板、全文输出 RSS 2.0 订阅（每篇独立链接）
 - **归档与友链** — 文档按年份时间线归档、独立友链页与申请指引
-- **可分享的文章链接** — 每篇文章有独立 URL（`/knowledge/:id`），刷新、收藏、浏览器前进后退均可还原；旧版 `#/` 链接会自动重定向，不会失效
+- **可分享的文章链接** — 每篇文章有独立 URL（`/knowledge/:id`），刷新、收藏、浏览器前进后退均可还原；旧版 `#/` 链接会自动重定向，不会失效；服务端按文章注入 Open Graph meta（标题 / 摘要 / 配图），社交爬虫不执行 JS 也能抓到卡片
 - **多格式导出** — 任意文档一键导出 Markdown / PDF / JSON；PDF 由前端按 A4 分页合成，避免跨页截断文字
 - **项目展示** — 分类筛选与模糊搜索、卡片式项目介绍，涵盖技术栈、角色职责、核心功能、交付成果与量化指标
 - **个人介绍** — 个人简介、技能树、项目经验、教育背景、成长路径、联系方式
@@ -64,10 +64,11 @@ Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负�
 ### 后台 CMS
 
 - **登录认证** — JWT 签发与校验、Argon2 密码哈希、路由守卫、401 自动登出
-- **数据看板** — 内容规模 / 阅读互动数字卡，浏览量 Top 10 榜、标签分布环形图、近 12 个月产出折线图（ECharts 按需引入），数据加载中显示旋转过渡指示
+- **数据看板** — 内容规模 / 阅读互动数字卡（含今日浏览），浏览量 Top 10 榜、标签分布环形图、近 12 个月产出折线图、近 30 天按日浏览趋势（ECharts 按需引入），数据加载中显示旋转过渡指示
 - **文档管理** — 写作 / 预览 / 分屏三种模式，草稿自动保存，草稿与发布状态切换，图片上传与压缩，Markdown 统计信息，标签与摘要管理
 - **项目管理** — 项目卡片全字段编辑，列表支持拖拽排序（自动归一化序号），「页面展示」开关控制前台可见性，实时同步前台展示
 - **介绍管理** — 站点资料、技能树、教育背景、时间线可视化编辑
+- **友链管理** — 已上架友链与待审核申请统一管理，支持拖拽排序、`visible` 开关、新增 / 编辑 / 删除，申请可「通过」（转正式友链）或「拒绝」（可附原因）
 - **账号设置** — 个人资料修改与密码更新（修改后需重新登录）
 
 ### AI 助手（可选）
@@ -89,6 +90,7 @@ Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负�
 - **持续集成** — GitHub Actions 在推送 / PR 时执行类型检查、生产构建与后端语法检查（`.github/workflows/ci.yml`），内容备份提交带 `[skip ci]` 不触发
 - **基础安全** — JWT + Argon2 密码哈希；登录接口与公开写接口按来源限流（防爆破 / 防刷量）；CORS 白名单；`ENVIRONMENT=production` 时拒绝以默认 `JWT_SECRET` 启动
 - **搜索引擎友好** — History 路由与文章独立 URL（可分享、可被收录）、运行时生成的 `sitemap.xml`、`robots.txt` 屏蔽后台与登录页、每页独立标题与描述
+- **社交分享卡（OG）** — `/knowledge/:id` 由后端直出文章级 `og:title` / `og:description` / `og:image`，真实浏览器仍加载 SPA；配图为固定位图 `public/og-cover.jpg`（1200×630，约 180KB）
 
 ## 🏗 全栈架构
 
@@ -256,7 +258,7 @@ python scripts/seed_content.py
 
 ## 🔌 API 概览
 
-所有接口以 `/api` 为前缀，统一返回 `{ code, data, message }`（`/sitemap.xml` 为根级例外，见下表）：
+所有接口以 `/api` 为前缀，统一返回 `{ code, data, message }`（`/sitemap.xml` 与 `/knowledge/{id}` 为根级例外，见下表）：
 
 | 方法     | 端点                            | 说明                               | 鉴权       |
 | -------- | ------------------------------- | ---------------------------------- | ---------- |
@@ -280,10 +282,28 @@ python scripts/seed_content.py
 | `DELETE` | `/api/projects/{id}`            | 删除项目                           | ✅         |
 | `GET`    | `/api/profile`                  | 获取站点（个人介绍页）资料         | -          |
 | `PUT`    | `/api/profile`                  | 更新站点资料                       | ✅         |
-| `GET`    | `/api/stats`                    | 后台看板统计（概览 / Top 榜 / 标签 / 月度） | ✅ |
+| `GET`    | `/api/links`                    | 前台友链列表（仅上架）             | -          |
+| `POST`   | `/api/links/apply`              | 提交友链申请（限流防滥用）         | -          |
+| `GET`    | `/api/links/manage`             | 全部友链（含隐藏），后台使用       | ✅         |
+| `POST`   | `/api/links`                    | 新建友链                           | ✅         |
+| `PUT`    | `/api/links/{id}`               | 更新友链                           | ✅         |
+| `PUT`    | `/api/links/{id}/visibility`    | 切换友链前台展示                   | ✅         |
+| `DELETE` | `/api/links/{id}`               | 删除友链                           | ✅         |
+| `GET`    | `/api/links/applications`       | 友链申请列表                       | ✅         |
+| `POST`   | `/api/links/applications/{id}/review` | 审核申请（通过 / 拒绝）      | ✅         |
+| `DELETE` | `/api/links/applications/{id}`  | 删除友链申请                       | ✅         |
+| `GET`    | `/api/stats`                    | 后台看板统计（概览 / Top 榜 / 标签 / 月度 / 今日 / 按日趋势） | ✅ |
 | `GET`    | `/api/stats/public`             | 前台统计页公开口径（不含草稿数，禁缓存）    | - |
+| `GET`    | `/api/reading/state`            | 当前访客的阅读历史 / 收藏 / 进度（需 `X-Visitor-Id` 头） | - |
+| `POST`   | `/api/reading/read`             | 记录一次阅读                          | -          |
+| `PUT`    | `/api/reading/star`             | 收藏 / 取消收藏                       | -          |
+| `PUT`    | `/api/reading/progress`         | 上报阅读进度                          | -          |
+| `DELETE` | `/api/reading/history/{docId}`  | 删除单条阅读记录                      | -          |
+| `DELETE` | `/api/reading/history`          | 清空阅读记录                          | -          |
+| `POST`   | `/api/reading/sync`             | 首次接入：合并上报本机旧记录          | -          |
 | `GET`    | `/api/rss.xml`                  | RSS 2.0 订阅源（由已发布文档生成，每篇独立链接） | - |
 | `GET`    | `/sitemap.xml`                  | 站点地图（根级路径，非 `/api` 前缀） | -         |
+| `GET`    | `/knowledge/{id}`               | 文章级 OG 分享 HTML（根级路径；爬虫读 meta，浏览器加载 SPA） | - |
 | `POST`   | `/api/ai/chat`                  | AI 流式对话（SSE）                 | 服务端 Key |
 | `GET`    | `/api/health`                   | 健康检查                           | -          |
 
@@ -308,19 +328,19 @@ velpro-blog/
 │   └── index.py              # Vercel Python 入口，导出 FastAPI app
 ├── backend/                  # 后端（FastAPI）
 │   ├── app/
-│   │   ├── routers/          # 路由模块：auth / docs / ai / projects / profile / stats / rss / sitemap
+│   │   ├── routers/          # 路由模块：auth / docs / ai / projects / friend_links / profile / stats / reading / rss / sitemap / og
 │   │   ├── rate_limit.py     # 进程内滑动窗口限流（登录 / 公开写接口）
 │   │   ├── config.py         # pydantic-settings 环境配置
 │   │   ├── database.py       # SQLAlchemy 引擎 / 连接池 / Session
-│   │   ├── models.py         # 数据模型：Doc / User / Project / SiteProfile
+│   │   ├── models/           # 数据模型：Doc / DocViewDaily / VisitorDocState / User / Project / SiteProfile / FriendLink
 │   │   ├── schemas.py        # Pydantic 请求模型与统一响应 ok()
 │   │   ├── security.py       # JWT 签发校验 + Argon2 密码哈希
 │   │   └── main.py           # 应用入口：中间件 / 异常处理 / 路由注册 / 自动建表
 │   └── certs/                # 数据库 CA 证书目录
 ├── scripts/                  # 数据脚本（静态文档种子 / 导出 / 导入 / 数据库备份）
-├── public/                   # 静态资源（含 robots.txt）
+├── public/                   # 静态资源（含 robots.txt 与分享配图 og-cover.jpg）
 ├── src/
-│   ├── api/                  # Axios 封装（http.ts）与接口模块（auth / docs / ai / projects / profile / stats）
+│   ├── api/                  # Axios 封装（http.ts）与接口模块（auth / docs / ai / projects / links / profile / stats / reading）
 │   ├── components/           # 公共组件（common / home / knowledge / admin）
 │   ├── constants/            # 应用常量（导航 / 存储键）
 │   ├── hooks/                # 组合式函数（动画 / 搜索 / 认证 / 主题 / 请求等）
@@ -363,6 +383,7 @@ velpro-blog/
 | `/admin/editor`     | 文档管理 | 需登录，支持写作 / 预览 / 分屏           |
 | `/admin/projects`   | 项目管理 | 需登录，项目全字段编辑                   |
 | `/admin/profile`    | 介绍管理 | 需登录，站点资料编辑                     |
+| `/admin/links`      | 友链管理 | 需登录，友链与申请审核                   |
 | `/admin/settings`   | 账号设置 | 需登录，资料与密码修改                   |
 | `*`                 | 404      | 页面不存在                               |
 
@@ -381,9 +402,9 @@ velpro-blog/
 
 - [x] 迁移 History 路由，文章独立 URL + 动态 `sitemap.xml` + `robots.txt`
 - [x] 站点统计页公开化（`/stats` 免登录查看内容规模与阅读趋势）
-- [ ] **分享卡片（OG）按页注入** — History 路由已就绪，但社交抓取器（微信 / X）不执行 JS，需服务端注入 meta 才能真正出卡片
+- [x] **分享卡片（OG）按页注入** — `/knowledge/:id` 由后端直出文章级 meta，配图为固定位图 `/og-cover.jpg`；飞书 / QQ / 微信 PC 端聊天卡片本身不渲染 `og:image`（大站同样如此），属平台限制
 - [ ] 图片持久化存储（对象存储 / 图床，当前编辑器图片为本地预览）
-- [ ] 看板浏览趋势折线（按日计数表 `view_logs`）
+- [x] 看板浏览趋势折线（按日聚合表 `doc_view_daily`，避免逐条日志撑爆低内存 MySQL）
 - [ ] 数据库迁移引入 Alembic；补充 pytest / Vitest 自动化回归
 - [ ] AI 总结跨会话缓存、AI 助手接入站点级 RAG 检索
 - [ ] 评论邮件通知、访客统计
@@ -394,7 +415,7 @@ velpro-blog/
 
 导入仓库即可部署，`vercel.json` 已声明完整构建与路由方案：
 
-- `api/index.py` — Python Serverless 函数承载全部 `/api/*` 请求（`maxDuration: 60`）与根级 `/sitemap.xml`
+- `api/index.py` — Python Serverless 函数承载全部 `/api/*` 请求（`maxDuration: 60`）、根级 `/sitemap.xml` 与文章级 OG 页面 `/knowledge/:id`
 - `package.json` — 静态构建产出 `dist/`
 - 其余路径回退到 `index.html`，支持前端路由
 
@@ -448,7 +469,7 @@ server {
 - **新组件** — 放入 `src/components/` 对应目录，模板中直接使用（自动导入）
 - **新接口** — 后端在 `backend/app/routers/` 添加路由、`schemas.py` 定义模型；前端在 `src/api/modules/` 添加模块、`src/types/` 补充类型
 - **状态管理** — Pinia Store 放 `src/store/modules/`，可通过 `persist` 配置持久化字段
-- **数据模型** — 新增表时在 `backend/app/models.py` 定义，启动时自动建表（生产环境建议引入迁移工具）
+- **数据模型** — 新增表时在 `backend/app/models/` 下定义（并在 `__init__.py` 导出），启动时自动建表（生产环境建议引入迁移工具）
 
 ## 🌐 浏览器支持
 

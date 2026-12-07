@@ -1,28 +1,27 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useReadingStore } from '@/store/modules/reading'
-import { useDocsStore } from '@/store/modules/docs'
 
 const emit = defineEmits<{
   select: [docId: string]
 }>()
 
 const readingStore = useReadingStore()
-const docsStore = useDocsStore()
 
 const activeTab = ref<'history' | 'starred'>('history')
 
+// 数据来自服务端：已按「文档存在且已发布」过滤过，无需再用本地列表二次过滤
+// 两个页签统一成同一结构（readAt 在收藏页签下复用 starredAt，模板无需分支）
 const items = computed(() => {
   if (activeTab.value === 'starred') {
-    return readingStore.starredIds
-      .map((id) => {
-        const doc = docsStore.docs.find((item) => item.id === id)
-        return doc ? { id, title: doc.title, readAt: 0 } : null
-      })
-      .filter((item): item is { id: string; title: string; readAt: number } => item !== null)
+    return readingStore.starredDocs.map((item) => ({
+      id: item.id,
+      title: item.title,
+      readAt: item.starredAt,
+    }))
   }
 
-  return readingStore.history.filter((item) => docsStore.docs.some((doc) => doc.id === item.id))
+  return readingStore.history
 })
 
 function formatTime(timestamp: number) {

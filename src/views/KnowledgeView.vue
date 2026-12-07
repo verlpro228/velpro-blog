@@ -474,6 +474,9 @@ watch(renderedContent, async () => {
 })
 
 onMounted(() => {
+  // 阅读历史 / 收藏 / 进度以服务端为数据源：挂载时拉一次（首次接入会先把本机旧记录合并上报）
+  void readingStore.hydrate()
+
   window.addEventListener('scroll', handleWindowScroll, { passive: true })
   window.addEventListener('resize', handleWindowResize)
 

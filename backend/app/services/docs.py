@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from ..models import Doc, DocViewDaily
+from ..models import Doc, DocViewDaily, VisitorDocState
 from ..schemas import DocMutationPayload
 from .stats import stats_today
 
@@ -103,8 +103,9 @@ def update_doc(db: Session, doc_id: str, payload: DocMutationPayload) -> Doc:
 
 def delete_doc(db: Session, doc_id: str) -> None:
     doc = get_doc_or_404(db, doc_id)
-    # 按日聚合表无外键级联，手动清理，避免残留已删文档的浏览记录
+    # 按日聚合表与访客阅读状态表都没有外键级联，手动清理，避免残留已删文档的记录
     db.query(DocViewDaily).filter(DocViewDaily.doc_id == doc_id).delete()
+    db.query(VisitorDocState).filter(VisitorDocState.doc_id == doc_id).delete()
     db.delete(doc)
     db.commit()
 

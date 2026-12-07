@@ -23,6 +23,13 @@ from .profile import (
     TimelineItem,
 )
 from .project import ProjectMetric, ProjectMutationPayload, ProjectVisibilityPayload
+from .reading import (
+    ReadingHistoryItemPayload,
+    ReadingProgressPayload,
+    ReadingReadPayload,
+    ReadingStarPayload,
+    ReadingSyncPayload,
+)
 
 __all__ = [
     "ChatMessage",
@@ -42,6 +49,11 @@ __all__ = [
     "ProjectMetric",
     "ProjectMutationPayload",
     "ProjectVisibilityPayload",
+    "ReadingHistoryItemPayload",
+    "ReadingProgressPayload",
+    "ReadingReadPayload",
+    "ReadingStarPayload",
+    "ReadingSyncPayload",
     "SiteProfilePayload",
     "SkillGroup",
     "TimelineItem",
