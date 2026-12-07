@@ -1,16 +1,18 @@
 """社交分享卡片（Open Graph）：为文章 URL 服务端返回带 og: meta 的 HTML。
 
 为什么必须有这层：
-- 社交爬虫（微信/飞书/X）抓取时不执行 JS，只读服务端首次返回的 HTML 的 <head>。
+- 社交爬虫（微信/QQ/飞书/X）抓取时不执行 JS，只读服务端首次返回的 HTML 的 <head>。
 - SPA 所有页面首次都返回同一个 index.html，og:title/description 是"站点级"的，
   无法按文章区分。所以必须让服务端对 /knowledge/:id 返回一份"文章级"的 HTML。
 
-本文件提供三个端点（根级，需 vercel.json 单独放行；本地由 vite 代理转发）：
-- /knowledge/{doc_id}     返回带文章级 og: meta 的精简 HTML，真实浏览器会继续加载 SPA
-- /_og-img/{doc_id}.svg   动态生成 1200x630 文章标题卡(SVG 纯文本，不占存储)
-- /_og-img/logo.svg       站点级默认分享卡
+本文件只提供一个端点（根级，需 vercel.json 单独放行；本地由 vite 代理转发）：
+- /knowledge/{doc_id}   返回带文章级 og: meta 的精简 HTML，真实浏览器会继续加载 SPA
 
-按项目约束：不引入任何图片存储 / Pillow 等重库，SVG 为纯字符串拼装，对低内存 MySQL 友好。
+配图踩坑记录（勿回退到 SVG）：
+最初用 `/_og-img/{id}.svg` 动态生成文章标题卡（纯文本拼装，不占存储）。
+但实测 QQ / 飞书 / 微信的分享卡片只接受位图（jpg/png/gif），SVG 会被直接忽略，
+卡片退化成"只有标题+描述、没有配图"。因此改为站点固定位图 `public/og-cover.jpg`
+（1200x630，约 180KB），标题与摘要本身已由 og:title / og:description 呈现，信息不丢失。
 """
 
 from functools import lru_cache
@@ -29,12 +31,15 @@ router = APIRouter()
 SITE_NAME = "Velpro Blog"
 SITE_DESC = "基于 Vue 3 + FastAPI 的个人技术知识博客，涵盖前端知识库、项目作品展示与 AI 流式答疑。"
 
-# 三段式渐变，主打深色科技感；偏好与站点深色主题(GitHub Dark)呼应
-CARD_STOPS = ["#0b3b64", "#083c4f", "#0f1224"]
+# 分享卡配图：固定位图（源码位于 public/og-cover.jpg，构建后输出到 /og-cover.jpg）
+# 必须给绝对 URL —— 社交爬虫不解析相对路径；width/height 帮平台免去二次探测
+OG_IMAGE_PATH = "/og-cover.jpg"
+OG_IMAGE_WIDTH = 1200
+OG_IMAGE_HEIGHT = 630
 
 
 def _escape(text: str) -> str:
-    """转义 HTML 特殊字符，避免标题/描述中的 & < > 破坏 meta 或 SVG 结构。"""
+    """转义 HTML 特殊字符，避免标题/描述中的 & < > 破坏 meta 结构。"""
     return (
         text.replace("&", "&amp;")
         .replace("<", "&lt;")
@@ -42,11 +47,6 @@ def _escape(text: str) -> str:
         .replace('"', "&quot;")
         .replace("'", "&#39;")
     )
-
-
-def _svg_escape(text: str) -> str:
-    """专用于注入 SVG 文本的转义（SVG 里 & < > 需转义，引号落到属性时才需要）。"""
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 @lru_cache(maxsize=1)
@@ -82,44 +82,12 @@ def _spa_skeleton() -> str:
     return "\n".join(parts)
 
 
-def build_og_svg(title: str, *, subtitle: str) -> str:
-    """生成 1200x630 的文章分享卡片(SVG)。
-
-    只含文字与渐变背景，不依赖任何图片资源；社交平台可用 `og:image` 抓取渲染。
-    """
-    stops = "".join(
-        f'<stop offset="{i / max(len(CARD_STOPS) - 1, 1):.2f}" stop-color="{c}"/>'
-        for i, c in enumerate(CARD_STOPS)
-    )
-    # 标题最多显示两行，过长省略号收尾（SVG 不会自动换行，按字符数粗分）
-    title_safe = _svg_escape(title)
-    if len(title_safe) > 56:
-        title_safe = title_safe[:54] + "…"
-    subtitle_safe = _svg_escape(subtitle)[:80]
-
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      {stops}
-    </linearGradient>
-  </defs>
-  <rect width="1200" height="630" fill="url(#bg)"/>
-  <circle cx="1050" cy="120" r="260" fill="#ffffff" opacity="0.05"/>
-  <circle cx="180" cy="540" r="200" fill="#22d3ee" opacity="0.06"/>
-  <text x="80" y="200" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="34" fill="#7dd3fc" letter-spacing="2">{_svg_escape(SITE_NAME)}</text>
-  <text x="80" y="330" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="600" font-size="56" fill="#f1f5f9">{title_safe}</text>
-  <text x="80" y="430" font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-size="28" fill="#cbd5e1">{subtitle_safe}</text>
-  <rect x="80" y="560" width="120" height="4" rx="2" fill="#22d3ee"/>
-</svg>"""
-
-
 def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
     """为单篇文章生成带 og: meta 的精简 HTML。
 
     真实浏览器会通过 <script module> 继续加载 SPA（资源路径均来自 index.html）；
     社交爬虫只读 <head>，因此能拿到文章级 og:title/description/image。
     """
-    site = get_settings().site_url.rstrip("/")
     title = _escape(doc.title or "")
     description = _escape(doc.summary or doc.title or "")
     assets = _spa_skeleton()
@@ -138,7 +106,14 @@ def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
 <meta property="og:description" content="{description}"/>
 <meta property="og:url" content="{_escape(doc_url)}"/>
 <meta property="og:image" content="{_escape(og_image)}"/>
+<meta property="og:image:width" content="{OG_IMAGE_WIDTH}"/>
+<meta property="og:image:height" content="{OG_IMAGE_HEIGHT}"/>
+<meta property="og:image:alt" content="{title}"/>
 <meta property="article:published_time" content="{_escape(doc.create_time or '')}"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="{title}"/>
+<meta name="twitter:description" content="{description}"/>
+<meta name="twitter:image" content="{_escape(og_image)}"/>
 {assets}
 <title>{title}</title>
 </head>
@@ -147,31 +122,6 @@ def build_og_html(doc: Doc, doc_url: str, og_image: str) -> str:
 <script>window.__PRELOADED_OG__={{docId:"{_escape(doc.id)}"}}</script>
 </body>
 </html>"""
-
-
-@router.get("/_og-img/logo.svg")
-def og_logo():
-    """站点级默认分享卡 SVG。"""
-    svg = build_og_svg("Velpro Blog", subtitle=SITE_DESC)
-    return Response(
-        content=svg,
-        media_type="image/svg+xml",
-        headers={"Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800"},
-    )
-
-
-@router.get("/_og-img/{doc_id}.svg")
-def og_doc_image(doc_id: str, db: Session = Depends(get_db)):
-    """单篇文章分享卡 SVG；仅在文档存在时生成，否则 404。"""
-    doc = db.get(Doc, doc_id)
-    if doc is None or doc.status != "published":
-        return Response(content="", status_code=404)
-    svg = build_og_svg(doc.title or "", subtitle=doc.summary or "")
-    return Response(
-        content=svg,
-        media_type="image/svg+xml",
-        headers={"Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400"},
-    )
 
 
 @router.get("/knowledge/{doc_id}")
@@ -191,7 +141,7 @@ def og_page(doc_id: str, db: Session = Depends(get_db)):
 
     site = get_settings().site_url.rstrip("/")
     doc_url = f"{site}/knowledge/{doc.id}"
-    og_image = f"{site}/_og-img/{doc.id}.svg"
+    og_image = f"{site}{OG_IMAGE_PATH}"
     html = build_og_html(doc, doc_url, og_image)
     return Response(
         content=html,

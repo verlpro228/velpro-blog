@@ -55,7 +55,7 @@ app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
 app.include_router(rss.router, prefix="/api", tags=["rss"])
 # 根级路径（非 /api），需 vercel.json 单独放行，见 routers/sitemap.py
 app.include_router(sitemap.router, tags=["seo"])
-# OG 社交卡片：根级 /knowledge/:id（文章级 meta）与 /_og-img/*.svg（分享卡），见 routers/og.py
+# OG 社交卡片：根级 /knowledge/:id（文章级 meta，配图用固定位图 /og-cover.jpg），见 routers/og.py
 app.include_router(og.router, tags=["seo"])
 
 

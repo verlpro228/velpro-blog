@@ -159,17 +159,24 @@ watch(
       return
     }
 
-document.title = `${doc.title} | ${APP_NAME}`
-setMeta('description', doc.summary || SITE_DESCRIPTION)
-// 文章级 OG（服务端已注入，这里为真实浏览器二次补充，统一社交分享 meta）
-const baseUrl = window.location.origin
-setMetaProperty('og:type', 'article')
-setMetaProperty('og:site_name', APP_NAME)
-setMetaProperty('og:title', doc.title || APP_NAME)
-setMetaProperty('og:description', doc.summary || SITE_DESCRIPTION)
-setMetaProperty('og:url', `${baseUrl}/knowledge/${doc.id}`)
-setMetaProperty('og:image', `${baseUrl}/_og-img/${doc.id}.svg`)
-setMetaProperty('article:published_time', doc.createTime || '')
+    document.title = `${doc.title} | ${APP_NAME}`
+    setMeta('description', doc.summary || SITE_DESCRIPTION)
+    // 文章级 OG（服务端已注入，这里为真实浏览器二次补充，统一社交分享 meta）
+    // 配图用站点固定位图：QQ/飞书/微信的分享卡片不认 SVG，必须是 jpg/png
+    const baseUrl = window.location.origin
+    setMetaProperty('og:type', 'article')
+    setMetaProperty('og:site_name', APP_NAME)
+    setMetaProperty('og:title', doc.title || APP_NAME)
+    setMetaProperty('og:description', doc.summary || SITE_DESCRIPTION)
+    setMetaProperty('og:url', `${baseUrl}/knowledge/${doc.id}`)
+    setMetaProperty('og:image', `${baseUrl}/og-cover.jpg`)
+    setMetaProperty('og:image:width', '1200')
+    setMetaProperty('og:image:height', '630')
+    setMetaProperty('article:published_time', doc.createTime || '')
+    setMeta('twitter:card', 'summary_large_image')
+    setMeta('twitter:title', doc.title || APP_NAME)
+    setMeta('twitter:description', doc.summary || SITE_DESCRIPTION)
+    setMeta('twitter:image', `${baseUrl}/og-cover.jpg`)
   },
   { immediate: true },
 )

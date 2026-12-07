@@ -34,7 +34,7 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 | 友情链接 | 友链卡片与申请指引（后台可管理增删改、拖拽排序、显示开关、审核申请） |
 | AI 能力 | 流式对话、多轮上下文、边读边问、随时终止、清空会话、文章要点总结、摘要复制 / 收起 / 重新生成 |
 | 后台 CMS | JWT 登录、数据看板、文档管理、项目管理（拖拽排序）、介绍管理、友链管理、账号设置 |
-| 内容分发 | 文章独立 URL、RSS 2.0 全文输出、运行时 `sitemap.xml`、`robots.txt`、页面级 OG 社交分享卡（服务端注入）、页面级 title / description |
+| 内容分发 | 文章独立 URL、RSS 2.0 全文输出、运行时 `sitemap.xml`、`robots.txt`、页面级 OG 社交分享卡（服务端注入 + 固定位图配图）、页面级 title / description |
 | 工程化 | 类型检查、CI、按需分包、GZip、短缓存、每周数据库内容备份 |
 
 ---
@@ -274,7 +274,7 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 
 ## 7. API 一览
 
-所有接口以 `/api` 为前缀，统一返回 `{ code, data, message }`，`code === 0` 表示成功；根级例外为 `/sitemap.xml`、`/knowledge/:id`（文章级 OG）、`/_og-img/*.svg`（分享卡）。
+所有接口以 `/api` 为前缀，统一返回 `{ code, data, message }`，`code === 0` 表示成功；根级例外为 `/sitemap.xml`、`/knowledge/:id`（文章级 OG）。分享卡配图为静态文件 `/og-cover.jpg`（1200x630 位图，QQ/飞书/微信不认 SVG，故不用动态 SVG）。
 
 | 方法 | 端点 | 说明 | 鉴权 |
 | --- | --- | --- | --- |
@@ -314,9 +314,7 @@ Velpro Blog 是一个 **Vue 3 单页应用 + FastAPI REST API + MySQL** 的全�
 | POST | `/api/ai/chat` | AI 流式对话（SSE 透传） | 服务端 Key |
 | GET | `/api/health` | 健康检查 | 否 |
 | GET | `/sitemap.xml` | 站点地图（固定页 + 全部已发布文章） | 否 |
-| GET | `/knowledge/{id}` | 文章级 OG 社交分享 HTML（爬虫读 meta，真实浏览器加载 SPA） | 否 |
-| GET | `/_og-img/{id}.svg` | 文章动态分享卡（1200x630，纯文本 SVG） | 否 |
-| GET | `/_og-img/logo.svg` | 站点级默认分享卡 | 否 |
+| GET | `/knowledge/{id}` | 文章级 OG 社交分享 HTML（爬虫读 meta，真实浏览器加载 SPA；配图指向 `/og-cover.jpg`） | 否 |
 
 后端启动后可访问 FastAPI 交互文档：`http://127.0.0.1:8000/docs`。
 

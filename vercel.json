@@ -8,7 +8,6 @@
     { "src": "/sitemap.xml", "dest": "api/index.py" },
     { "handle": "filesystem" },
     { "src": "/knowledge/(.*)", "dest": "api/index.py" },
-    { "src": "/_og-img/(.*)", "dest": "api/index.py" },
     { "src": "/(.*)", "dest": "/index.html" }
   ]
 }
