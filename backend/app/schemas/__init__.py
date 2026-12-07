@@ -8,6 +8,12 @@ from ..core.responses import ok
 from .ai import ChatMessage, ChatPayload
 from .auth import LoginPayload, PasswordUpdatePayload, ProfileUpdatePayload, UserProfile
 from .doc import DocMutationPayload, LikePayload
+from .friend_link import (
+    LinkApplicationPayload,
+    LinkMutationPayload,
+    LinkReviewPayload,
+    LinkVisibilityPayload,
+)
 from .profile import (
     ContactItem,
     EducationItem,
@@ -26,6 +32,10 @@ __all__ = [
     "EducationItem",
     "ExperienceItem",
     "LikePayload",
+    "LinkApplicationPayload",
+    "LinkMutationPayload",
+    "LinkReviewPayload",
+    "LinkVisibilityPayload",
     "LoginPayload",
     "PasswordUpdatePayload",
     "ProfileUpdatePayload",

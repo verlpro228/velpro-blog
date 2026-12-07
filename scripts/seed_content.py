@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.app.core.database import Base, SessionLocal, engine  # noqa: E402
-from backend.app.models import Project, SiteProfile  # noqa: E402
+from backend.app.models import FriendLink, Project, SiteProfile  # noqa: E402
 
 PROJECTS = [
     {
@@ -281,6 +281,35 @@ SITE_PROFILE = {
 }
 
 
+# 友链种子数据：与 src/constants/links.ts 保持一致，后台可进一步编辑
+FRIEND_LINKS = [
+    {
+        "id": "link-velpro-blog",
+        "name": "Velpro Blog",
+        "url": "https://www.velpro.xyz",
+        "description": "本站：Vue 3 + FastAPI 全栈自研技术博客，欢迎交换友链。",
+        "avatar": "",
+        "sortOrder": 0,
+    },
+    {
+        "id": "link-cvita",
+        "name": "CVita",
+        "url": "https://resume.velpro.xyz/",
+        "description": "本站出品：纯前端在线简历生成平台，支持模板切换、实时预览与 PDF 导出。",
+        "avatar": "",
+        "sortOrder": 1,
+    },
+    {
+        "id": "link-cxgc-laboratory",
+        "name": "星谷创新实验室",
+        "url": "https://cxgc-laboratory.velpro.xyz/",
+        "description": "本站出品：创新实验室招新站点，覆盖前端 / 后端 / AI / 全栈技术方向。",
+        "avatar": "",
+        "sortOrder": 2,
+    },
+]
+
+
 def main() -> None:
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
@@ -327,11 +356,30 @@ def main() -> None:
         else:
             db.add(SiteProfile(id=SITE_PROFILE["id"], **profile_values))
 
+        link_created, link_updated = 0, 0
+        for item in FRIEND_LINKS:
+            link = db.get(FriendLink, item["id"])
+            values = {
+                "name": item["name"],
+                "url": item["url"],
+                "description": item["description"],
+                "avatar": item["avatar"],
+                "sort_order": item["sortOrder"],
+                "visible": True,
+            }
+            if link:
+                for key, value in values.items():
+                    setattr(link, key, value)
+                link_updated += 1
+            else:
+                db.add(FriendLink(id=item["id"], **values))
+                link_created += 1
+
         db.commit()
     finally:
         db.close()
 
-    print(f"完成：项目新增 {created} 个、更新 {updated} 个，个人介绍已写入")
+    print(f"完成：项目新增 {created} 个、更新 {updated} 个，个人介绍已写入，友链新增 {link_created} 个、更新 {link_updated} 个")
 
 
 if __name__ == "__main__":

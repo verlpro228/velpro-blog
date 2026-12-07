@@ -7,7 +7,7 @@ interface ToastOptions {
 
 const VIEWPORT_ID = 'velpro-toast-viewport'
 // 带版本号：样式调整后 HMR 会重新执行本模块，旧版本样式标签不会阻塞新样式注入
-const STYLE_ID = 'velpro-toast-style-v3'
+const STYLE_ID = 'velpro-toast-style-v4'
 
 function ensureStyle() {
   if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) {
@@ -21,7 +21,9 @@ function ensureStyle() {
       position: fixed;
       top: 20px;
       right: 20px;
-      z-index: 120;
+      /* 必须高于 Element Plus 弹窗（2000 起递增）与后台全屏遮罩（3000），
+         否则弹窗打开时的接口错误提示会被遮罩挡住，用户看不到失败原因 */
+      z-index: 4000;
       display: flex;
       flex-direction: column;
       gap: 12px;

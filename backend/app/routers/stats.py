@@ -12,7 +12,7 @@ router = APIRouter()
 
 @router.get("")
 def get_stats(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    """后台看板统计：概览数字 + 浏览量 Top 榜 + 标签分布 + 月度产出（近 12 个月）。"""
+    """后台看板统计：概览数字 + 浏览量 Top 榜 + 标签分布 + 月度产出（近 12 个月）+ 按日浏览趋势（近 30 天）。"""
     return ok(collect_stats(db))
 
 

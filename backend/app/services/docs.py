@@ -7,8 +7,9 @@ from datetime import date
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from ..models import Doc
+from ..models import Doc, DocViewDaily
 from ..schemas import DocMutationPayload
+from .stats import stats_today
 
 
 def serialize_doc(doc: Doc, *, include_content: bool = True) -> dict:
@@ -102,14 +103,32 @@ def update_doc(db: Session, doc_id: str, payload: DocMutationPayload) -> Doc:
 
 def delete_doc(db: Session, doc_id: str) -> None:
     doc = get_doc_or_404(db, doc_id)
+    # 按日聚合表无外键级联，手动清理，避免残留已删文档的浏览记录
+    db.query(DocViewDaily).filter(DocViewDaily.doc_id == doc_id).delete()
     db.delete(doc)
     db.commit()
 
 
+def record_daily_view(db: Session, doc_id: str) -> None:
+    """把本次浏览累加到「今天」的按日聚合行（无则新建），同一事务内提交。"""
+    day = stats_today()
+    row = db.get(DocViewDaily, {"doc_id": doc_id, "view_date": day})
+    if row is None:
+        row = DocViewDaily(doc_id=doc_id, view_date=day, count=0)
+        db.add(row)
+    row.count += 1
+
+
 def report_view(db: Session, doc_id: str) -> int:
-    """浏览量 +1（客户端每会话去重，公开文档才计数）。"""
+    """浏览量 +1（客户端每会话去重，公开文档才计数），同时记录按日趋势。"""
     doc = get_published_doc_or_404(db, doc_id)
     doc.views = doc.views + 1
+    # 趋势统计是附加能力：用 SAVEPOINT 隔离，聚合表异常时不影响主计数与本次阅读
+    try:
+        with db.begin_nested():
+            record_daily_view(db, doc_id)
+    except Exception:  # noqa: BLE001
+        pass
     db.commit()
     db.refresh(doc)
     return doc.views

@@ -25,7 +25,7 @@ import { useReadingStore } from '@/store/modules/reading'
 import { useAiSummary } from '@/hooks/useAiSummary'
 import { APP_NAME, SITE_DESCRIPTION } from '@/constants/app'
 import { showToast } from '@/utils/toast'
-import { setMeta } from '@/utils/meta'
+import { setMeta, setMetaProperty } from '@/utils/meta'
 import { extractToc } from '@/utils/markdown'
 import { estimateReadingMinutes } from '@/utils/readingTime'
 import {
@@ -159,8 +159,17 @@ watch(
       return
     }
 
-    document.title = `${doc.title} | ${APP_NAME}`
-    setMeta('description', doc.summary || SITE_DESCRIPTION)
+document.title = `${doc.title} | ${APP_NAME}`
+setMeta('description', doc.summary || SITE_DESCRIPTION)
+// 文章级 OG（服务端已注入，这里为真实浏览器二次补充，统一社交分享 meta）
+const baseUrl = window.location.origin
+setMetaProperty('og:type', 'article')
+setMetaProperty('og:site_name', APP_NAME)
+setMetaProperty('og:title', doc.title || APP_NAME)
+setMetaProperty('og:description', doc.summary || SITE_DESCRIPTION)
+setMetaProperty('og:url', `${baseUrl}/knowledge/${doc.id}`)
+setMetaProperty('og:image', `${baseUrl}/_og-img/${doc.id}.svg`)
+setMetaProperty('article:published_time', doc.createTime || '')
   },
   { immediate: true },
 )

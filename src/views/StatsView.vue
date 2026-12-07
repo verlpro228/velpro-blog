@@ -181,6 +181,62 @@ const monthlyOption = computed<EChartsCoreOption | null>(() => {
   }
 })
 
+// 按日浏览趋势：近 30 天折线。30 个点太多不画圆点（hover 仍有提示），x 轴标签每 4 个显示一个
+const viewTrendOption = computed<EChartsCoreOption | null>(() => {
+  const items = stats.value?.viewTrend ?? []
+
+  if (!items.length) {
+    return null
+  }
+
+  return {
+    grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: unknown) => {
+        const list = params as Array<{ name: string; value: number; marker: string }>
+        const item = list[0]
+        return `${item.marker}${item.name}：浏览 ${item.value} 次`
+      },
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: items.map((item) => item.date.slice(5)),
+      axisLabel: { interval: 3, color: isDark.value ? '#e2e8f0' : '#475569' },
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      splitLine: { lineStyle: { opacity: 0.35 } },
+      axisLabel: { color: isDark.value ? '#e2e8f0' : '#475569' },
+    },
+    series: [
+      {
+        type: 'line',
+        smooth: true,
+        showSymbol: false,
+        data: items.map((item) => item.count),
+        lineStyle: { width: 3, color: '#0891b2' },
+        itemStyle: { color: '#0891b2' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(8, 145, 178, 0.28)' },
+              { offset: 1, color: 'rgba(8, 145, 178, 0.02)' },
+            ],
+          },
+        },
+      },
+    ],
+  }
+})
+
 onMounted(async () => {
   loading.value = true
 
@@ -229,6 +285,13 @@ onMounted(async () => {
       </div>
 
       <div class="grid gap-4 xl:grid-cols-2">
+        <StatChartCard
+          class="glass-card xl:col-span-2"
+          title="近 30 天浏览趋势"
+          :option="viewTrendOption"
+          :loading="loading"
+          height="260px"
+        />
         <StatChartCard class="glass-card" title="浏览量 Top 10 文档" :option="topDocsOption" :loading="loading" height="340px" />
         <StatChartCard class="glass-card" title="标签分布" :option="tagStatsOption" :loading="loading" height="340px" />
         <StatChartCard

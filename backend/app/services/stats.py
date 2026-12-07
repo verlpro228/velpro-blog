@@ -1,14 +1,23 @@
-"""站点统计：概览数字 + 浏览量 Top 榜 + 标签分布 + 月度产出（近 12 个月）。"""
+"""站点统计：概览数字 + 浏览量 Top 榜 + 标签分布 + 月度产出（近 12 个月）+ 按日浏览趋势。"""
 
 from collections import Counter
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..models import Doc, Project
+from ..core.config import get_settings
+from ..models import Doc, DocViewDaily, Project
 
 TOP_DOC_LIMIT = 10
 MONTH_WINDOW = 12
+TREND_WINDOW = 30
+
+
+def stats_today() -> date:
+    """统计口径的"今天"：按配置时区计算，避免 Serverless 的 UTC 把凌晨浏览记到前一天。"""
+    offset = timedelta(hours=get_settings().stats_tz_offset_hours)
+    return datetime.now(timezone(offset)).date()
 
 
 def _month_key(create_time: str) -> str:
@@ -58,6 +67,18 @@ def collect_stats(db: Session) -> dict:
         if key:
             publish_counter[key] += 1
 
+    # 按日浏览趋势：近 30 天，缺失日期补 0 保持 x 轴连续；"今天"按统计时区计算
+    today = stats_today()
+    trend_days = [today - timedelta(days=offset) for offset in range(TREND_WINDOW)]
+    trend_days.reverse()
+    trend_rows = (
+        db.query(DocViewDaily.view_date, func.sum(DocViewDaily.count))
+        .filter(DocViewDaily.view_date >= trend_days[0])
+        .group_by(DocViewDaily.view_date)
+        .all()
+    )
+    view_counter = {row[0]: int(row[1] or 0) for row in trend_rows}
+
     return {
         "overview": {
             "docCount": len(published),
@@ -65,6 +86,7 @@ def collect_stats(db: Session) -> dict:
             "projectCount": project_count,
             "totalViews": sum(d.views or 0 for d in docs),
             "totalLikes": sum(d.likes or 0 for d in docs),
+            "todayViews": view_counter.get(today, 0),
         },
         "topDocs": [
             {
@@ -82,5 +104,9 @@ def collect_stats(db: Session) -> dict:
         "monthly": [
             {"month": key, "count": publish_counter.get(key, 0)}
             for key in month_keys
+        ],
+        "viewTrend": [
+            {"date": day.isoformat(), "count": view_counter.get(day, 0)}
+            for day in trend_days
         ],
     }

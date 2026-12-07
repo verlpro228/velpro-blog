@@ -17,7 +17,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from .core.bootstrap import create_tables, ensure_admin_user, verify_security_config
 from .core.config import get_settings
 from .core.errors import register_exception_handlers
-from .routers import ai, auth, docs, profile, projects, rss, sitemap, stats
+from .routers import ai, auth, docs, friend_links, og, profile, projects, rss, sitemap, stats
 
 
 @asynccontextmanager
@@ -49,11 +49,14 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
 app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
 app.include_router(projects.router, prefix="/api/projects", tags=["projects"])
+app.include_router(friend_links.router, prefix="/api/links", tags=["links"])
 app.include_router(profile.router, prefix="/api/profile", tags=["profile"])
 app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
 app.include_router(rss.router, prefix="/api", tags=["rss"])
 # 根级路径（非 /api），需 vercel.json 单独放行，见 routers/sitemap.py
 app.include_router(sitemap.router, tags=["seo"])
+# OG 社交卡片：根级 /knowledge/:id（文章级 meta）与 /_og-img/*.svg（分享卡），见 routers/og.py
+app.include_router(og.router, tags=["seo"])
 
 
 @app.get("/api/health")

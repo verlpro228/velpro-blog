@@ -17,6 +17,7 @@ const overviewCards = computed(() => {
     { label: '已发布文档', value: overview?.docCount ?? 0 },
     { label: '草稿箱', value: overview?.draftCount ?? 0 },
     { label: '项目数量', value: overview?.projectCount ?? 0 },
+    { label: '今日浏览', value: overview?.todayViews ?? 0 },
     { label: '总浏览量', value: overview?.totalViews ?? 0 },
     { label: '总点赞数', value: overview?.totalLikes ?? 0 },
   ]
@@ -184,6 +185,62 @@ const monthlyOption = computed<EChartsCoreOption | null>(() => {
   }
 })
 
+// 按日浏览趋势：近 30 天折线。30 个点太多不画圆点（hover 仍有提示），x 轴标签每 4 个显示一个
+const viewTrendOption = computed<EChartsCoreOption | null>(() => {
+  const items = stats.value?.viewTrend ?? []
+
+  if (!items.length) {
+    return null
+  }
+
+  return {
+    grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: unknown) => {
+        const list = params as Array<{ name: string; value: number; marker: string }>
+        const item = list[0]
+        return `${item.marker}${item.name}：浏览 ${item.value} 次`
+      },
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: items.map((item) => item.date.slice(5)),
+      axisLabel: { interval: 3, color: isDark.value ? '#e2e8f0' : '#475569' },
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: 1,
+      splitLine: { lineStyle: { opacity: 0.35 } },
+      axisLabel: { color: isDark.value ? '#e2e8f0' : '#475569' },
+    },
+    series: [
+      {
+        type: 'line',
+        smooth: true,
+        showSymbol: false,
+        data: items.map((item) => item.count),
+        lineStyle: { width: 3, color: '#0891b2' },
+        itemStyle: { color: '#0891b2' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(8, 145, 178, 0.28)' },
+              { offset: 1, color: 'rgba(8, 145, 178, 0.02)' },
+            ],
+          },
+        },
+      },
+    ],
+  }
+})
+
 onMounted(async () => {
   loading.value = true
 
@@ -207,13 +264,13 @@ onMounted(async () => {
       </p>
     </div>
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
       <template v-if="loading">
         <div class="app-spinner-label col-span-full justify-center py-1">
           <span class="app-spinner app-spinner--lg" aria-hidden="true" />
           <span>数据加载中…</span>
         </div>
-        <div v-for="index in 5" :key="index" class="app-card rounded-[1.5rem] px-5 py-4">
+        <div v-for="index in 6" :key="index" class="app-card rounded-[1.5rem] px-5 py-4">
           <el-skeleton-item variant="text" style="width: 64px; height: 14px" />
           <el-skeleton-item class="mt-3 block" variant="h3" style="width: 88px; height: 32px" />
         </div>
@@ -226,6 +283,13 @@ onMounted(async () => {
     </div>
 
     <div class="grid gap-4 xl:grid-cols-2">
+      <StatChartCard
+        class="xl:col-span-2"
+        title="近 30 天浏览趋势"
+        :option="viewTrendOption"
+        :loading="loading"
+        height="260px"
+      />
       <StatChartCard title="浏览量 Top 10 文档" :option="topDocsOption" :loading="loading" height="340px" />
       <StatChartCard title="标签分布" :option="tagStatsOption" :loading="loading" height="340px" />
       <StatChartCard

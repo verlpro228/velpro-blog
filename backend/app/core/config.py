@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     # 站点对外地址（RSS 等订阅内容的链接前缀）
     site_url: str = "https://www.velpro.xyz"
 
+    # 统计口径使用的时区偏移（小时）。Vercel 运行在 UTC，而站点访客/作者在东八区，
+    # 若直接用服务器日期，北京时间 0~8 点的浏览会被记到前一天，默认按 +8 计算"今天"
+    stats_tz_offset_hours: int = 8
+
     # 运行环境：development / production。
     # 显式设为 production 时，启动会校验 JWT_SECRET 不是默认值（见 main.verify_security_config）
     environment: str = "development"

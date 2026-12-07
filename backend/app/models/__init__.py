@@ -5,8 +5,18 @@
 """
 
 from .doc import Doc
+from .doc_view_daily import DocViewDaily
+from .friend_link import FriendLink, FriendLinkApplication
 from .project import Project
 from .site_profile import SiteProfile
 from .user import User
 
-__all__ = ["Doc", "Project", "SiteProfile", "User"]
+__all__ = [
+    "Doc",
+    "DocViewDaily",
+    "FriendLink",
+    "FriendLinkApplication",
+    "Project",
+    "SiteProfile",
+    "User",
+]

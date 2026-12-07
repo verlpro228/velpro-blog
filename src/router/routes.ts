@@ -131,6 +131,15 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'links',
+        name: 'links-admin',
+        component: () => import('@/views/admin/LinksAdminView.vue'),
+        meta: {
+          title: '友链管理',
+          requiresAuth: true,
+        },
+      },
+      {
         path: 'profile',
         name: 'profile-admin',
         component: () => import('@/views/admin/ProfileAdminView.vue'),
