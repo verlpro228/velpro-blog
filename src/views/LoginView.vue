@@ -102,7 +102,8 @@ const handleSubmit = async () => {
             />
           </el-form-item>
 
-          <el-button class="mt-4 !h-12 !w-full" type="primary" :loading="loading" @click="handleSubmit">
+          <!-- native-type=submit：点击与在输入框按 Enter 都走表单 submit，避免重复触发 handleSubmit -->
+          <el-button class="mt-4 !h-12 !w-full" type="primary" native-type="submit" :loading="loading">
             登录并进入后台
           </el-button>
 
