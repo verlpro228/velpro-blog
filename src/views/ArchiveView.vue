@@ -27,24 +27,30 @@ const yearGroups = computed(() => {
     .map(([year, docs]) => ({ year, docs }))
 })
 
-const tagCloud = computed(() => {
-  const counter = new Map<string, number>()
+type TimelineNode =
+  | { kind: 'year'; year: string; count: number }
+  | { kind: 'doc'; doc: KnowledgeDoc; side: 'left' | 'right' }
 
-  for (const doc of docsStore.docs) {
-    for (const tag of doc.tags) {
-      counter.set(tag, (counter.get(tag) ?? 0) + 1)
+// 扁平化成「年份节点 + 文档卡片」序列，文档卡片左右交替，供之字形时间线渲染
+const timelineNodes = computed<TimelineNode[]>(() => {
+  const nodes: TimelineNode[] = []
+  let docIndex = 0
+
+  for (const group of yearGroups.value) {
+    nodes.push({ kind: 'year', year: group.year, count: group.docs.length })
+
+    for (const doc of group.docs) {
+      nodes.push({
+        kind: 'doc',
+        doc,
+        side: docIndex % 2 === 0 ? 'left' : 'right',
+      })
+      docIndex += 1
     }
   }
 
-  return [...counter.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .map(([name, count]) => ({ name, count }))
+  return nodes
 })
-
-function openTag(tag: string) {
-  docsStore.setKeyword(tag)
-  router.push('/knowledge')
-}
 
 onMounted(() => {
   if (!docsStore.docs.length) {
@@ -72,66 +78,28 @@ function openDoc(docId: string) {
         </p>
       </section>
 
-      <section
-        v-if="tagCloud.length"
-        class="archive-tag-cloud mb-6 rounded-[1.75rem] border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-8 sm:py-6"
-      >
-        <p class="archive-cloud-title text-sm font-semibold text-slate-900">按标签浏览</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <button
-            v-for="tag in tagCloud"
-            :key="tag.name"
-            type="button"
-            class="archive-cloud-tag rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs text-slate-600 transition hover:-translate-y-0.5 hover:border-slate-300 hover:text-slate-900"
-            @click="openTag(tag.name)"
-          >
-            {{ tag.name }}
-            <span class="archive-cloud-count ml-1 text-[10px] tabular-nums">{{ tag.count }}</span>
-          </button>
-        </div>
-      </section>
-
       <div v-if="docsStore.loading && !docsStore.docs.length" class="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
         <AppSkeletonLines :rows="8" />
       </div>
 
-      <div v-else class="space-y-8">
-        <section
-          v-for="group in yearGroups"
-          :key="group.year"
-          class="archive-year-card rounded-[1.75rem] border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-8 sm:py-8"
-        >
-          <div class="flex items-baseline gap-3">
-            <h2 class="archive-year text-3xl font-bold tracking-tight text-slate-900">{{ group.year }}</h2>
-            <span class="archive-year-count rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-500">
-              {{ group.docs.length }} 篇
+      <div v-else class="archive-timeline">
+        <template v-for="node in timelineNodes" :key="node.kind === 'year' ? `year-${node.year}` : node.doc.id">
+          <div v-if="node.kind === 'year'" class="archive-timeline-year">
+            <span class="archive-timeline-year-badge">
+              {{ node.year }}
+              <span class="archive-timeline-year-count">{{ node.count }} 篇</span>
             </span>
           </div>
 
-          <ul class="archive-list mt-5 space-y-1">
-            <li v-for="doc in group.docs" :key="doc.id">
-              <button
-                type="button"
-                class="archive-item group flex w-full items-center gap-4 rounded-2xl px-3 py-3 text-left transition hover:bg-slate-50 sm:px-4"
-                @click="openDoc(doc.id)"
-              >
-                <span class="archive-item-date w-24 flex-none text-xs tabular-nums text-slate-400">
-                  {{ doc.createTime.slice(5) }}
-                </span>
-                <span class="archive-item-title min-w-0 flex-1 truncate text-sm font-medium text-slate-800 sm:text-base">
-                  {{ doc.title }}
-                </span>
-                <span class="hidden flex-none gap-2 sm:flex">
-                  <span
-                    v-for="tag in doc.tags.slice(0, 2)"
-                    :key="tag"
-                    class="archive-item-tag rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-500"
-                  >
-                    {{ tag }}
-                  </span>
-                </span>
+          <div v-else class="archive-timeline-row" :class="node.side === 'left' ? 'is-left' : 'is-right'">
+            <button type="button" class="archive-timeline-card group" @click="openDoc(node.doc.id)">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="archive-timeline-date">{{ node.doc.createTime }}</p>
+                  <h3 class="archive-timeline-title">{{ node.doc.title }}</h3>
+                </div>
                 <svg
-                  class="h-4 w-4 flex-none text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500"
+                  class="archive-timeline-arrow h-4 w-4 flex-none transition-transform duration-200 group-hover:translate-x-0.5"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
@@ -143,11 +111,225 @@ function openDoc(docId: string) {
                   <path d="M5 12h14" />
                   <path d="m12 5 7 7-7 7" />
                 </svg>
-              </button>
-            </li>
-          </ul>
-        </section>
+              </div>
+
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                <span v-if="node.doc.category" class="archive-timeline-category">
+                  {{ node.doc.category }}
+                </span>
+                <span v-for="tag in node.doc.tags.slice(0, 3)" :key="tag" class="archive-timeline-tag">
+                  {{ tag }}
+                </span>
+              </div>
+            </button>
+          </div>
+        </template>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* ===== 之字形时间线：中央竖线 + 左右交替卡片 ===== */
+.archive-timeline {
+  position: relative;
+  padding: 4px 0 12px;
+}
+
+/* 中央连线：两端淡出，避免生硬截断 */
+.archive-timeline::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(8, 145, 178, 0.28) 4%,
+    rgba(8, 145, 178, 0.28) 96%,
+    transparent
+  );
+}
+
+/* 年份节点：实心胶囊盖住中央线 */
+.archive-timeline-year {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  margin: 26px 0 22px;
+}
+
+.archive-timeline-year:first-child {
+  margin-top: 0;
+}
+
+.archive-timeline-year-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(8, 145, 178, 0.28);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-strong);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  box-shadow: 0 8px 20px rgba(8, 145, 178, 0.1);
+}
+
+.archive-timeline-year-count {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-subtle);
+}
+
+/* 卡片行：左侧卡片贴左，右侧卡片贴右 */
+.archive-timeline-row {
+  position: relative;
+  display: flex;
+  margin-bottom: 18px;
+}
+
+.archive-timeline-row.is-left {
+  justify-content: flex-start;
+}
+
+.archive-timeline-row.is-right {
+  justify-content: flex-end;
+}
+
+/* 卡片到中央线的横向连接线：46px 正好等于卡片与中线的间距 */
+.archive-timeline-row::after {
+  content: '';
+  position: absolute;
+  top: 30px;
+  width: 46px;
+  height: 2px;
+  background: rgba(8, 145, 178, 0.28);
+}
+
+.archive-timeline-row.is-left::after {
+  right: 50%;
+}
+
+.archive-timeline-row.is-right::after {
+  left: 50%;
+}
+
+/* 中央线上的节点圆点 */
+.archive-timeline-row::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 26px;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #0891b2;
+  transform: translateX(-50%);
+  box-shadow: 0 0 0 4px var(--color-bg);
+}
+
+.archive-timeline-card {
+  position: relative;
+  width: calc(50% - 46px);
+  padding: 18px 20px;
+  text-align: left;
+  border-radius: 22px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  cursor: pointer;
+}
+
+.archive-timeline-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(8, 145, 178, 0.35);
+  box-shadow: 0 16px 32px rgba(8, 145, 178, 0.12);
+}
+
+.archive-timeline-date {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.archive-timeline-title {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-text-strong);
+}
+
+.archive-timeline-arrow {
+  color: var(--color-text-subtle);
+  opacity: 0.6;
+}
+
+.archive-timeline-card:hover .archive-timeline-arrow {
+  opacity: 1;
+  color: #0891b2;
+}
+
+.archive-timeline-category,
+.archive-timeline-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.archive-timeline-category {
+  color: #0891b2;
+  border: 1px solid rgba(8, 145, 178, 0.3);
+  background: rgba(8, 145, 178, 0.1);
+}
+
+.archive-timeline-tag {
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-soft);
+}
+
+/* 移动端：中线移到左侧，卡片单列，隐藏横向连接线 */
+@media (max-width: 767px) {
+  .archive-timeline::before {
+    left: 7px;
+  }
+
+  .archive-timeline-year {
+    justify-content: flex-start;
+    padding-left: 28px;
+    margin: 22px 0 18px;
+  }
+
+  .archive-timeline-row {
+    justify-content: flex-start !important;
+    padding-left: 28px;
+  }
+
+  .archive-timeline-row::after {
+    display: none;
+  }
+
+  .archive-timeline-row::before {
+    left: 7px;
+    top: 26px;
+  }
+
+  .archive-timeline-card {
+    width: 100%;
+  }
+}
+</style>

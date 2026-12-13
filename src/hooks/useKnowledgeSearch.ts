@@ -32,7 +32,7 @@ export function useKnowledgeSearch(
     () =>
       new Fuse(source.value, {
         // content 由 store 空闲时渐进预热（warmContentCache），加载一篇自动重索引
-        keys: ['title', 'tags', 'content'],
+        keys: ['title', 'tags', 'category', 'content'],
         threshold: 0.3,
         ignoreLocation: true,
         includeMatches: true,

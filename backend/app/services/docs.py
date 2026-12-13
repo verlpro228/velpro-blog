@@ -18,10 +18,13 @@ def serialize_doc(doc: Doc, *, include_content: bool = True) -> dict:
         "title": doc.title,
         "summary": doc.summary or "",
         "tags": list(doc.tags or []),
+        "category": doc.category or "",
         "createTime": doc.create_time,
+        "updateTime": doc.update_time or doc.create_time,
         "views": doc.views,
         "likes": doc.likes,
         "status": doc.status,
+        "pinned": bool(doc.pinned),
     }
 
     if include_content:
@@ -57,14 +60,18 @@ def list_doc_rows(db: Session, *, published_only: bool) -> list:
         Doc.title,
         Doc.summary,
         Doc.tags,
+        Doc.category,
         Doc.create_time,
+        Doc.update_time,
         Doc.views,
         Doc.likes,
         Doc.status,
+        Doc.pinned,
     )
     if published_only:
         query = query.filter(Doc.status == "published")
-    return query.order_by(Doc.create_time.desc(), Doc.id.desc()).all()
+    # 置顶优先，其次按创建时间倒序
+    return query.order_by(Doc.pinned.desc(), Doc.create_time.desc(), Doc.id.desc()).all()
 
 
 def list_docs(db: Session, *, published_only: bool) -> list[dict]:
@@ -74,14 +81,18 @@ def list_docs(db: Session, *, published_only: bool) -> list[dict]:
 
 
 def create_doc(db: Session, payload: DocMutationPayload) -> Doc:
+    today = date.today().isoformat()
     doc = Doc(
         id=create_doc_id(),
         title=payload.title,
         summary=payload.summary,
         content=payload.content,
         tags=list(payload.tags),
-        create_time=date.today().isoformat(),
+        category=payload.category,
+        create_time=today,
+        update_time=today,
         status=payload.status,
+        pinned=payload.pinned,
     )
     db.add(doc)
     db.commit()
@@ -95,7 +106,10 @@ def update_doc(db: Session, doc_id: str, payload: DocMutationPayload) -> Doc:
     doc.summary = payload.summary
     doc.content = payload.content
     doc.tags = list(payload.tags)
+    doc.category = payload.category
     doc.status = payload.status
+    doc.pinned = payload.pinned
+    doc.update_time = date.today().isoformat()
     db.commit()
     db.refresh(doc)
     return doc

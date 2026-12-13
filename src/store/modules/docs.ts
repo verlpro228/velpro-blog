@@ -28,7 +28,14 @@ interface DocsState {
 }
 
 const sortDocs = (docs: KnowledgeDoc[]) =>
-  [...docs].sort((left, right) => right.createTime.localeCompare(left.createTime))
+  [...docs].sort((left, right) => {
+    // 置顶优先，其余按创建时间倒序
+    if (Boolean(left.pinned) !== Boolean(right.pinned)) {
+      return left.pinned ? -1 : 1
+    }
+
+    return right.createTime.localeCompare(left.createTime)
+  })
 
 export const useDocsStore = defineStore('docs', {
   state: (): DocsState => ({

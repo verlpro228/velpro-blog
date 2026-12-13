@@ -81,7 +81,18 @@ html::-webkit-scrollbar-button {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --el-color-primary: var(--color-primary-strong);
+  /* Element Plus 主色统一为暗色主题的青色，并补齐暗色专用梯度（light-N 混入深色背景） */
+  --el-color-primary: #22d3ee;
+  --el-color-primary-light-1: #21c0d8;
+  --el-color-primary-light-2: #1fadc2;
+  --el-color-primary-light-3: #1e9aad;
+  --el-color-primary-light-4: #1c8797;
+  --el-color-primary-light-5: #1b7481;
+  --el-color-primary-light-6: #1a606b;
+  --el-color-primary-light-7: #184d55;
+  --el-color-primary-light-8: #173a40;
+  --el-color-primary-light-9: #15272a;
+  --el-color-primary-dark-2: #4edcf1;
   --el-border-radius-base: 999px;
   --el-border-radius-round: 999px;
   --el-border-radius-small: 18px;
@@ -113,6 +124,19 @@ html::-webkit-scrollbar-button {
   --color-article-muted: #475569;
   --color-article-blockquote-bg: #f8fafc;
   --shadow-panel: 0 24px 60px rgba(148, 163, 184, 0.22);
+
+  /* Element Plus 主色统一为站点主色 #0891b2（开关、链接按钮、Tabs、默认 Tag 等） */
+  --el-color-primary: #0891b2;
+  --el-color-primary-light-1: #219cba;
+  --el-color-primary-light-2: #39a7c1;
+  --el-color-primary-light-3: #52b2c9;
+  --el-color-primary-light-4: #6bbdd1;
+  --el-color-primary-light-5: #84c8d9;
+  --el-color-primary-light-6: #9cd3e0;
+  --el-color-primary-light-7: #b5dee8;
+  --el-color-primary-light-8: #cee9f0;
+  --el-color-primary-light-9: #e6f4f7;
+  --el-color-primary-dark-2: #06748e;
 }
 
 html {
@@ -708,6 +732,41 @@ button {
   color: #ecfeff !important;
 }
 
+/* 分类筛选胶囊 / 置顶徽章 / 加载更多：深色下改用主题底色，避免白底刺眼 */
+:root.theme-dark .knowledge-page .knowledge-category-pill {
+  border-color: var(--color-border) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--color-text-muted) !important;
+}
+
+:root.theme-dark .knowledge-page .knowledge-category-pill:hover {
+  border-color: var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+}
+
+:root.theme-dark .knowledge-page .knowledge-category-pill.is-active {
+  border-color: rgba(34, 211, 238, 0.3) !important;
+  background: rgba(34, 211, 238, 0.12) !important;
+  color: #67e8f9 !important;
+}
+
+:root.theme-dark .knowledge-page .knowledge-list-pin {
+  border-color: rgba(251, 191, 36, 0.3) !important;
+  background: rgba(251, 191, 36, 0.12) !important;
+  color: #fbbf24 !important;
+}
+
+:root.theme-dark .knowledge-page .knowledge-load-more {
+  border-color: var(--color-border) !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  color: var(--color-text-muted) !important;
+}
+
+:root.theme-dark .knowledge-page .knowledge-load-more:hover {
+  border-color: var(--color-border-strong) !important;
+  color: var(--color-text) !important;
+}
+
 :root.theme-dark .knowledge-page .knowledge-sidebar-search .el-input__wrapper {
   background: rgba(255, 255, 255, 0.04) !important;
   box-shadow: 0 0 0 1px var(--color-border) inset !important;
@@ -1048,8 +1107,36 @@ button {
   background: transparent !important;
 }
 
+/* 固定列（fixed="left/right"）必须有实心背景：
+   上面把表格单元统一设为透明后，横向滚动时固定列会与下层内容重叠，
+   这里用不透明主题底色覆盖，只有拖动横向滚动条才能看到被遮住的内容 */
+.el-table th.el-table__cell.el-table-fixed-column--right,
+.el-table td.el-table__cell.el-table-fixed-column--right,
+.el-table th.el-table__cell.el-table-fixed-column--left,
+.el-table td.el-table__cell.el-table-fixed-column--left {
+  background: var(--color-bg-secondary) !important;
+}
+
+/* 固定列左侧加一道分隔阴影，滚动时边界更清晰 */
+.el-table .el-table-fixed-column--right {
+  box-shadow: -6px 0 12px -8px rgba(15, 23, 42, 0.18);
+}
+
 .el-tag {
   border-radius: 999px !important;
+}
+
+/* 文档分类标签：跟随站点主色（青色），避免 Element Plus 默认的链接蓝 */
+.admin-category-tag {
+  --el-tag-bg-color: rgba(8, 145, 178, 0.08);
+  --el-tag-border-color: rgba(8, 145, 178, 0.28);
+  --el-tag-text-color: #0891b2;
+}
+
+:root.theme-dark .admin-category-tag {
+  --el-tag-bg-color: rgba(34, 211, 238, 0.12);
+  --el-tag-border-color: rgba(34, 211, 238, 0.3);
+  --el-tag-text-color: #67e8f9;
 }
 
 /* 悬浮提示（el-popper is-dark，表格溢出提示等）跟随主题：
@@ -1555,6 +1642,13 @@ button {
 :root.theme-dark .archive-page .archive-cloud-tag:hover {
   border-color: var(--color-border-strong);
   color: var(--color-text-strong);
+}
+
+/* 标签云选中态：选中色需盖过上面的通用深色规则 */
+:root.theme-dark .archive-page .archive-cloud-tag.is-active {
+  border-color: rgba(34, 211, 238, 0.3);
+  background: rgba(34, 211, 238, 0.12);
+  color: #67e8f9;
 }
 
 :root.theme-dark .archive-page .archive-cloud-count {

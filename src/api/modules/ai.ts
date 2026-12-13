@@ -43,7 +43,8 @@ function parseSsePayload(payload: string) {
   const chunk = JSON.parse(payload) as LongcatStreamChunk
 
   if (chunk.error?.message) {
-    throw new Error(chunk.error.message)
+    // 上游错误细节不外传，统一使用脱敏文案
+    throw new Error('AI 服务暂时不可用，请稍后重试。')
   }
 
   return {
@@ -55,9 +56,9 @@ function parseSsePayload(payload: string) {
 async function readErrorMessage(response: Response) {
   try {
     const data = (await response.json()) as { error?: { message?: string }; message?: string }
-    return data.error?.message || data.message || `AI proxy request failed with status ${response.status}`
+    return data.error?.message || data.message || 'AI 服务暂时不可用，请稍后重试。'
   } catch {
-    return `AI proxy request failed with status ${response.status}`
+    return 'AI 服务暂时不可用，请稍后重试。'
   }
 }
 
@@ -126,11 +127,11 @@ export async function streamLongcatChatCompletion({ messages, signal, onChunk }:
       return
     }
 
-    throw new Error('AI proxy returned an unsupported response format.')
+    throw new Error('AI 服务暂时不可用，请稍后重试。')
   }
 
   if (!response.body) {
-    throw new Error('AI proxy did not return a readable stream.')
+    throw new Error('AI 服务暂时不可用，请稍后重试。')
   }
 
   const reader = response.body.getReader()

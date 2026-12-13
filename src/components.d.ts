@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AiSummaryFab: typeof import('./components/common/AiSummaryFab.vue')['default']
     AppAiAssistant: typeof import('./components/common/AppAiAssistant.vue')['default']
+    AppAnalogClock: typeof import('./components/common/AppAnalogClock.vue')['default']
     AppCommandPalette: typeof import('./components/common/AppCommandPalette.vue')['default']
     AppDrawer: typeof import('./components/common/AppDrawer.vue')['default']
     AppEmptyState: typeof import('./components/common/AppEmptyState.vue')['default']
@@ -29,6 +30,7 @@ declare module 'vue' {
     ElIcon: typeof import('element-plus/es')['ElIcon']
     ElImage: typeof import('element-plus/es')['ElImage']
     ElInput: typeof import('element-plus/es')['ElInput']
+    ElOption: typeof import('element-plus/es')['ElOption']
     ElRadioButton: typeof import('element-plus/es')['ElRadioButton']
     ElRadioGroup: typeof import('element-plus/es')['ElRadioGroup']
     ElSelect: typeof import('element-plus/es')['ElSelect']
@@ -49,6 +51,7 @@ declare module 'vue' {
     KnowledgeLightbox: typeof import('./components/knowledge/KnowledgeLightbox.vue')['default']
     KnowledgeReadingCard: typeof import('./components/knowledge/KnowledgeReadingCard.vue')['default']
     ProgressBar: typeof import('./components/common/ProgressBar.vue')['default']
+    ReadingSettingsPanel: typeof import('./components/knowledge/ReadingSettingsPanel.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     SectionTitle: typeof import('./components/common/SectionTitle.vue')['default']

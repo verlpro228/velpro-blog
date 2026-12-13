@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { streamLongcatChatCompletion } from '@/api/modules/ai'
 import { STORAGE_KEYS } from '@/constants/app'
@@ -172,13 +172,12 @@ const handleComposerKeydown = (event: KeyboardEvent) => {
   }
 }
 
-async function submitMessage() {
-  if (!canSend.value) {
+async function sendMessage(rawContent: string) {
+  const content = rawContent.trim()
+
+  if (!content || isStreaming.value) {
     return
   }
-
-  const content = draft.value.trim()
-  draft.value = ''
 
   const userMessage: AssistantMessage = {
     id: createMessageId('user'),
@@ -233,7 +232,7 @@ async function submitMessage() {
       return
     }
 
-    const fallbackMessage = error instanceof Error ? error.message : 'AI 请求失败，请稍后重试。'
+    const fallbackMessage = 'AI 服务暂时不可用，请稍后重试。'
     const currentContent = getMessageContent(assistantMessage.id).trim()
 
     replaceMessageContent(
@@ -243,7 +242,7 @@ async function submitMessage() {
         : `请求失败：${fallbackMessage}`,
     )
 
-    showToast('AI 请求失败，请检查 Longcat 配置或网络。', { type: 'error' })
+    showToast('AI 服务暂时不可用，请稍后重试。', { type: 'error' })
   } finally {
     isStreaming.value = false
     abortController = null
@@ -251,6 +250,39 @@ async function submitMessage() {
     scheduleScrollToBottom()
   }
 }
+
+async function submitMessage() {
+  if (!canSend.value) {
+    return
+  }
+
+  const content = draft.value.trim()
+  draft.value = ''
+  await sendMessage(content)
+}
+
+// 知识库中选中文字 → 「AI 解释」按钮 → 自动开启对话并发送解释请求
+const handleExplainSelection = (event: Event) => {
+  const text = (event as CustomEvent<{ text?: string }>).detail?.text?.trim()
+
+  if (!text) {
+    return
+  }
+
+  if (isStreaming.value) {
+    showToast('请等待当前回复结束再试', { type: 'info' })
+    return
+  }
+
+  openAssistant()
+  void sendMessage(
+    `请解释下面这段内容：\n\n"""${text}"""\n\n请用简洁的中文说明它的含义、关键概念，以及容易误解的地方。`,
+  )
+}
+
+onMounted(() => {
+  window.addEventListener('ai:explain', handleExplainSelection as EventListener)
+})
 
 watch(
   isVisible,
@@ -274,6 +306,7 @@ watch(
 
 onBeforeUnmount(() => {
   stopStreaming()
+  window.removeEventListener('ai:explain', handleExplainSelection as EventListener)
 
   if (typeof document !== 'undefined') {
     document.body.style.overflow = previousBodyOverflow

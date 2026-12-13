@@ -350,7 +350,7 @@ const formatTime = (value: string) => {
                 />
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="150" align="center">
+            <el-table-column label="操作" width="150" align="center" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEditDialog(row)">编辑</el-button>
                 <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
@@ -396,7 +396,7 @@ const formatTime = (value: string) => {
             <el-table-column label="申请时间" width="180">
               <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="200" align="center">
+            <el-table-column label="操作" width="200" align="center" fixed="right">
               <template #default="{ row }">
                 <template v-if="row.status === 'pending'">
                   <el-button

@@ -6,7 +6,7 @@ import { ElMessage } from 'element-plus'
 import { STORAGE_KEYS } from '@/constants/app'
 import { useAsyncMarkdown } from '@/hooks/useAsyncMarkdown'
 import { useDocsStore } from '@/store/modules/docs'
-import type { DocMutationPayload, DocStatus } from '@/types/content'
+import type { DocMutationPayload, DocStatus, KnowledgeDoc } from '@/types/content'
 import { getLocalStorage, removeLocalStorage, setLocalStorage } from '@/utils/storage'
 import { compressImageFile, formatImageSize } from '@/utils/imageCompress'
 
@@ -18,13 +18,20 @@ interface DocFormState {
   title: string
   summary: string
   tags: string[]
+  category: string
   status: DocStatus
+  pinned: boolean
   content: string
 }
 
 interface DraftPayload extends DocFormState {
   savedAt: string
+  // 草稿结构版本：旧草稿没有 category/pinned，恢复时需回退到文档当前值
+  version?: number
 }
+
+// 版本 2：新增 category / pinned 字段
+const DRAFT_VERSION = 2
 
 interface ConfirmDialogOptions {
   confirmButtonText?: string
@@ -54,7 +61,9 @@ const createInitialState = (): DocFormState => ({
   title: '',
   summary: '',
   tags: [],
+  category: '',
   status: 'published',
+  pinned: false,
   content: '# 新文档\n\n从这里开始撰写内容。',
 })
 
@@ -70,6 +79,17 @@ interface UploadedImage {
 }
 
 const uploadedImages = ref<UploadedImage[]>([])
+
+// 分类候选项来自现有文档，支持直接输入新分类
+const categoryOptions = computed(() =>
+  [
+    ...new Set(
+      docsStore.docs
+        .map((doc) => doc.category?.trim())
+        .filter((name): name is string => Boolean(name)),
+    ),
+  ].sort(),
+)
 
 const syncLabel = computed(() => {
   if (!docsStore.lastFetchedAt) {
@@ -163,6 +183,7 @@ const persistDraft = useDebounceFn(() => {
   const payload: DraftPayload = {
     ...formState,
     savedAt: new Date().toISOString(),
+    version: DRAFT_VERSION,
   }
 
   setLocalStorage(draftStorageKey.value, payload)
@@ -184,18 +205,26 @@ const resetForm = () => {
   editorMode.value = 'split'
 }
 
-const restoreDraft = (storageKey: string) => {
+const restoreDraft = (storageKey: string, target: KnowledgeDoc) => {
   const draft = getLocalStorage<DraftPayload | null>(storageKey, null)
 
   if (!draft) {
     return false
   }
 
+  // 旧版草稿没有 category/pinned：这两项回退到文档当前值，避免空值覆盖数据库分类
+  const isLegacyDraft = draft.version !== DRAFT_VERSION
+
   assignFormState({
     id: draft.id,
     title: draft.title,
     summary: draft.summary,
     tags: draft.tags,
+    category: isLegacyDraft
+      ? (target.category ?? '')
+      : (draft.category ?? target.category ?? ''),
+    status: draft.status ?? target.status ?? 'published',
+    pinned: isLegacyDraft ? (target.pinned ?? false) : (draft.pinned ?? target.pinned ?? false),
     content: draft.content,
   })
 
@@ -226,7 +255,7 @@ const openEditDialog = async (docId: string) => {
   await docsStore.loadDocContent(docId)
 
   uploadedImages.value = []
-  const restored = restoreDraft(`${STORAGE_KEYS.editorDraft}:${docId}`)
+  const restored = restoreDraft(`${STORAGE_KEYS.editorDraft}:${docId}`, target)
 
   if (!restored) {
     assignFormState({
@@ -234,7 +263,9 @@ const openEditDialog = async (docId: string) => {
       title: target.title,
       summary: target.summary,
       tags: [...target.tags],
+      category: target.category ?? '',
       status: target.status ?? 'published',
+      pinned: target.pinned ?? false,
       content: target.content,
     })
     draftSavedAt.value = ''
@@ -327,8 +358,10 @@ const buildPayload = (): DocMutationPayload | null => {
     title: formState.title.trim(),
     summary: formState.summary.trim(),
     tags,
+    category: formState.category.trim(),
     content: formState.content,
     status: formState.status,
+    pinned: formState.pinned,
   }
 }
 
@@ -481,12 +514,28 @@ onBeforeUnmount(() => {
     <div class="app-panel-strong rounded-[1.75rem] p-4 sm:p-5">
       <div v-loading="docsStore.loading" class="overflow-x-auto" :style="{ minHeight: docsStore.loading ? '320px' : undefined }">
         <el-table :data="docsStore.docs" stripe style="min-width: 1020px">
-        <el-table-column prop="title" label="标题" min-width="220" />
-        <el-table-column prop="summary" label="简介" min-width="260" show-overflow-tooltip />
-        <el-table-column label="标签" min-width="200">
+        <el-table-column label="标题" min-width="220">
           <template #default="{ row }">
-            <div class="flex flex-wrap gap-2">
-              <el-tag v-for="tag in row.tags" :key="tag" effect="dark">{{ tag }}</el-tag>
+            <span
+              v-if="row.pinned"
+              class="mr-1.5 inline-flex rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-600"
+            >
+              置顶
+            </span>
+            {{ row.title }}
+          </template>
+        </el-table-column>
+        <el-table-column prop="summary" label="简介" min-width="260" show-overflow-tooltip />
+        <el-table-column label="分类" width="120">
+          <template #default="{ row }">
+            <el-tag v-if="row.category" effect="plain" class="admin-category-tag">{{ row.category }}</el-tag>
+            <span v-else class="text-xs text-slate-400">未分类</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="标签" min-width="360">
+          <template #default="{ row }">
+            <div class="flex flex-nowrap items-center gap-2 whitespace-nowrap">
+              <el-tag v-for="tag in row.tags" :key="tag" effect="dark" class="shrink-0">{{ tag }}</el-tag>
             </div>
           </template>
         </el-table-column>
@@ -503,7 +552,7 @@ onBeforeUnmount(() => {
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="创建时间" min-width="120" />
-        <el-table-column label="操作" width="140">
+        <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
             <div class="flex gap-2">
               <el-button link type="primary" @click="openEditDialog(row.id)">编辑</el-button>
@@ -568,11 +617,27 @@ onBeforeUnmount(() => {
                 placeholder="输入标签后回车创建" />
             </el-form-item>
 
+            <el-form-item label="分类">
+              <el-select v-model="formState.category" filterable allow-create default-first-option clearable
+                placeholder="选择或输入分类，如：React / 工程化">
+                <el-option v-for="name in categoryOptions" :key="name" :label="name" :value="name" />
+              </el-select>
+            </el-form-item>
+
             <el-form-item label="发布状态">
               <div class="flex w-full items-center gap-3">
                 <el-switch v-model="formState.status" active-value="published" inactive-value="draft" />
                 <span class="app-caption text-sm">
                   {{ formState.status === 'draft' ? '草稿：仅后台可见，前台不展示' : '已发布：知识库与归档页可见' }}
+                </span>
+              </div>
+            </el-form-item>
+
+            <el-form-item label="置顶">
+              <div class="flex w-full items-center gap-3">
+                <el-switch v-model="formState.pinned" />
+                <span class="app-caption text-sm">
+                  {{ formState.pinned ? '已置顶：列表中优先展示' : '未置顶：按创建时间排序' }}
                 </span>
               </div>
             </el-form-item>

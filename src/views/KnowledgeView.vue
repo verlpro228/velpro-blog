@@ -17,9 +17,12 @@ import DocToc from '@/components/knowledge/DocToc.vue'
 import KnowledgeArticleList from '@/components/knowledge/KnowledgeArticleList.vue'
 import KnowledgeLightbox from '@/components/knowledge/KnowledgeLightbox.vue'
 import KnowledgeReadingCard from '@/components/knowledge/KnowledgeReadingCard.vue'
+import ReadingSettingsPanel from '@/components/knowledge/ReadingSettingsPanel.vue'
+import { useArticleSpeech } from '@/hooks/useArticleSpeech'
 import { useAsyncMarkdown } from '@/hooks/useAsyncMarkdown'
 import { useKnowledgeSearch } from '@/hooks/useKnowledgeSearch'
 import { useReadingProgress } from '@/hooks/useReadingProgress'
+import { useReadingSettings } from '@/hooks/useReadingSettings'
 import { useDocsStore } from '@/store/modules/docs'
 import { useReadingStore } from '@/store/modules/reading'
 import { useAiSummary } from '@/hooks/useAiSummary'
@@ -40,6 +43,97 @@ const readingStore = useReadingStore()
 const route = useRoute()
 const router = useRouter()
 const articleContainerRef = ref<HTMLElement | null>(null)
+const markdownBodyRef = ref<HTMLElement | null>(null)
+
+const { contentStyle: readingContentStyle, articleStyle: readingArticleStyle } = useReadingSettings()
+const {
+  supported: speechSupported,
+  status: speechStatus,
+  toggle: toggleSpeech,
+  stop: stopSpeech,
+} = useArticleSpeech()
+
+// 选中文字后浮出的「AI 解释」按钮位置（视口坐标）
+const selectionAi = ref({ visible: false, text: '', x: 0, y: 0 })
+
+function hideSelectionAi() {
+  if (selectionAi.value.visible) {
+    selectionAi.value.visible = false
+  }
+}
+
+function extractSpeechText() {
+  const root = markdownBodyRef.value
+
+  if (!root) {
+    return ''
+  }
+
+  // 代码块、表格读出来体验很差，朗读时剔除；行内代码保留
+  const clone = root.cloneNode(true) as HTMLElement
+  clone.querySelectorAll('pre, script, style, table').forEach((node) => node.remove())
+  return (clone.innerText || clone.textContent || '').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+function handleSpeechToggle() {
+  const text = extractSpeechText()
+
+  if (!text) {
+    showToast('当前没有可朗读的内容', { type: 'info' })
+    return
+  }
+
+  toggleSpeech(text)
+}
+
+function handleArticleMouseUp() {
+  window.setTimeout(() => {
+    const selection = window.getSelection()
+    const text = selection?.toString().trim() ?? ''
+    const root = markdownBodyRef.value
+    const anchor = selection?.anchorNode
+    const focus = selection?.focusNode
+
+    if (
+      !root ||
+      !text ||
+      text.length < 6 ||
+      text.length > 800 ||
+      !anchor ||
+      !focus ||
+      !root.contains(anchor) ||
+      !root.contains(focus)
+    ) {
+      hideSelectionAi()
+      return
+    }
+
+    const range = selection!.getRangeAt(0)
+    const rect = range.getBoundingClientRect()
+
+    if (!rect.width || !rect.height) {
+      hideSelectionAi()
+      return
+    }
+
+    selectionAi.value = {
+      visible: true,
+      text,
+      x: Math.min(Math.max(rect.left + rect.width / 2, 80), window.innerWidth - 80),
+      y: Math.max(52, rect.top),
+    }
+  }, 0)
+}
+
+function explainSelection() {
+  const text = selectionAi.value.text
+  hideSelectionAi()
+  window.getSelection()?.removeAllRanges()
+
+  if (text) {
+    window.dispatchEvent(new CustomEvent('ai:explain', { detail: { text } }))
+  }
+}
 
 // 阅读历史 / 收藏 / 进度以服务端为数据源：setup 阶段就发起拉取（首次接入会先把本机旧记录合并上报），
 // 不要等到 onMounted，让侧栏尽早已服务端数据渲染
@@ -151,9 +245,33 @@ async function handleExport(format: DocExportFormat) {
   }
 }
 
-const visibleSource = computed(() => docsStore.docs)
 const currentDoc = computed(() => docsStore.currentDoc)
 const markdownSource = computed(() => currentDoc.value?.content ?? '')
+
+// ===== 分类筛选：只统计非空分类，空分类统一显示为「未分类」 =====
+const activeCategory = ref('')
+
+const categories = computed(() => {
+  const counter = new Map<string, number>()
+
+  for (const doc of docsStore.docs) {
+    const name = doc.category?.trim()
+
+    if (name) {
+      counter.set(name, (counter.get(name) ?? 0) + 1)
+    }
+  }
+
+  return [...counter.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .map(([name, count]) => ({ name, count }))
+})
+
+const categorySource = computed(() =>
+  activeCategory.value
+    ? docsStore.docs.filter((doc) => (doc.category ?? '') === activeCategory.value)
+    : docsStore.docs,
+)
 
 // 单篇文章页用文章标题与摘要覆盖站点级 meta，提升收录质量（后台/登录页由路由守卫设 noindex）
 watch(
@@ -185,6 +303,90 @@ watch(
   { immediate: true },
 )
 
+// ===== 社交分享：复制链接 / 系统分享 / QQ / 微信 / 飞书 / 钉钉 =====
+const shareWrapperRef = ref<HTMLElement | null>(null)
+const isShareOpen = ref(false)
+const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+const shareUrl = computed(() =>
+  currentDoc.value ? `${window.location.origin}/knowledge/${currentDoc.value.id}` : window.location.href,
+)
+
+onClickOutside(shareWrapperRef, () => {
+  isShareOpen.value = false
+})
+
+function toggleShareMenu() {
+  isShareOpen.value = !isShareOpen.value
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    // 非安全上下文（http）下剪贴板 API 不可用，降级 execCommand
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    document.execCommand('copy')
+    textarea.remove()
+  }
+}
+
+async function copyShareLink() {
+  isShareOpen.value = false
+  await copyText(shareUrl.value)
+  showToast('链接已复制，可粘贴分享', { type: 'success' })
+}
+
+async function shareNative() {
+  isShareOpen.value = false
+
+  try {
+    await navigator.share({
+      title: currentDoc.value?.title ?? APP_NAME,
+      text: currentDoc.value?.summary ?? '',
+      url: shareUrl.value,
+    })
+  } catch {
+    // 用户取消系统分享面板，无需提示
+  }
+}
+
+function shareToQq() {
+  isShareOpen.value = false
+  window.open(
+    `https://connect.qq.com/widget/shareqq/index.html?url=${encodeURIComponent(shareUrl.value)}&title=${encodeURIComponent(currentDoc.value?.title ?? APP_NAME)}&summary=${encodeURIComponent(currentDoc.value?.summary ?? '')}`,
+    '_blank',
+    'noopener,noreferrer',
+  )
+}
+
+// 微信 / 飞书 / 钉钉没有通用的网页分享地址：
+// 移动端优先调用系统分享面板（其中可直接选择对应 App），桌面端降级为复制链接并提示
+async function shareToIm(label: string) {
+  isShareOpen.value = false
+
+  if (canNativeShare) {
+    try {
+      await navigator.share({
+        title: currentDoc.value?.title ?? APP_NAME,
+        text: currentDoc.value?.summary ?? '',
+        url: shareUrl.value,
+      })
+    } catch {
+      // 用户取消，不再降级复制，避免误触
+    }
+    return
+  }
+
+  await copyText(shareUrl.value)
+  showToast(`链接已复制，打开${label}粘贴即可分享`, { type: 'info' })
+}
+
 const syncLabel = computed(() => {
   if (!docsStore.lastFetchedAt) {
     return '等待首次同步'
@@ -203,10 +405,26 @@ const { html: renderedContent, loading: renderingMarkdown } = useAsyncMarkdown(m
 })
 
 const { keyword, debouncedKeyword, results: visibleDocs, isSearching } = useKnowledgeSearch(
-  visibleSource,
+  categorySource,
   docsStore.keyword,
   docsStore.setKeyword,
 )
+
+// ===== 列表分页：先渲染一页，点「加载更多」追加，避免一次性铺满长列表 =====
+const PAGE_SIZE = 12
+const visibleLimit = ref(PAGE_SIZE)
+
+const pagedDocs = computed(() => visibleDocs.value.slice(0, visibleLimit.value))
+const hasMore = computed(() => visibleDocs.value.length > visibleLimit.value)
+
+function loadMore() {
+  visibleLimit.value += PAGE_SIZE
+}
+
+// 搜索词或分类变化后回到第一页
+watch([debouncedKeyword, activeCategory], () => {
+  visibleLimit.value = PAGE_SIZE
+})
 
 const { progress, activeHeadingId, syncHeadings, update, reset, scrollToHeading } =
   useReadingProgress(articleContainerRef, {
@@ -221,6 +439,10 @@ const resultText = computed(() => {
 
   if (isSearching.value && debouncedKeyword.value) {
     return `关键词“${debouncedKeyword.value}”共匹配到 ${visibleDocs.value.length} 篇文档`
+  }
+
+  if (activeCategory.value) {
+    return `分类“${activeCategory.value}”共 ${visibleDocs.value.length} 篇文档`
   }
 
   return `当前共 ${visibleDocs.value.length} 篇文档`
@@ -424,6 +646,7 @@ async function handleLike() {
 }
 
 const handleWindowScroll = () => {
+  hideSelectionAi()
   update()
 }
 
@@ -453,6 +676,10 @@ watch(
     if (!docId) {
       return
     }
+
+    // 切换文章：停止上一篇文章的朗读，并收起选段 AI 按钮
+    stopSpeech()
+    hideSelectionAi()
 
     // 切换文档：终止进行中的总结请求，恢复该文档的已有摘要
     restoreAiSummaryFor(docId)
@@ -513,6 +740,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  hideSelectionAi()
   window.removeEventListener('scroll', handleWindowScroll)
   window.removeEventListener('resize', handleWindowResize)
 })
@@ -549,15 +777,21 @@ onBeforeUnmount(() => {
         <div class="xl:sticky xl:top-24 xl:flex xl:w-72 xl:flex-none xl:flex-col xl:self-start xl:h-[calc(100vh-7rem)]">
           <div class="xl:min-h-0 xl:flex-1">
             <KnowledgeArticleList
-              :docs="visibleDocs"
+              :docs="pagedDocs"
               :active-doc-id="docsStore.activeDocId"
               :loading="docsStore.loading"
               :keyword="keyword"
               :result-text="resultText"
               :load-error="docsStore.loadError"
+              :total="visibleDocs.length"
+              :categories="categories"
+              :active-category="activeCategory"
+              :has-more="hasMore"
               @update:keyword="keyword = $event"
+              @update:category="activeCategory = $event"
               @select="selectDoc"
               @retry="docsStore.refreshDocs()"
+              @load-more="loadMore"
             />
           </div>
 
@@ -568,12 +802,32 @@ onBeforeUnmount(() => {
           <article
             ref="articleContainerRef"
             class="knowledge-content-card w-full rounded-[1.75rem] border border-slate-200 bg-white px-4 py-6 shadow-sm sm:px-8 sm:py-10 lg:px-10"
+            :style="readingArticleStyle"
+            @mouseup="handleArticleMouseUp"
           >
             <template v-if="currentDoc">
               <header class="knowledge-content-header mb-8 border-b border-slate-200 pb-6 sm:mb-10 sm:pb-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div class="knowledge-content-meta flex flex-wrap items-center gap-3 text-sm text-slate-500">
+                    <span
+                      v-if="currentDoc.pinned"
+                      class="rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-600"
+                    >
+                      置顶
+                    </span>
+                    <span
+                      v-if="currentDoc.category"
+                      class="rounded-full border border-[#0891b2]/30 bg-[#0891b2]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0891b2]"
+                    >
+                      {{ currentDoc.category }}
+                    </span>
                     <span>{{ currentDoc.createTime }}</span>
+
+                    <template v-if="currentDoc.updateTime && currentDoc.updateTime !== currentDoc.createTime">
+                      <span class="knowledge-content-separator text-slate-300">•</span>
+                      <span>更新于 {{ currentDoc.updateTime }}</span>
+                    </template>
+
                     <span class="knowledge-content-separator text-slate-300">•</span>
                     <span>{{ currentDoc.tags.length }} 个标签</span>
 
@@ -631,6 +885,59 @@ onBeforeUnmount(() => {
                     <span>{{ aiSummaryState === 'loading' ? '生成中…' : 'AI 总结' }}</span>
                   </button>
 
+                  <button
+                    v-if="speechSupported"
+                    type="button"
+                    class="knowledge-export-trigger inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                    :title="speechStatus === 'playing' ? '暂停朗读' : speechStatus === 'paused' ? '继续朗读' : '朗读全文'"
+                    @click="handleSpeechToggle"
+                  >
+                    <svg
+                      v-if="speechStatus === 'playing'"
+                      class="h-3.5 w-3.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <line x1="9" y1="5" x2="9" y2="19" />
+                      <line x1="15" y1="5" x2="15" y2="19" />
+                    </svg>
+                    <svg
+                      v-else
+                      class="h-3.5 w-3.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M11 5 6 9H3v6h3l5 4z" />
+                      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                    </svg>
+                    <span>{{ speechStatus === 'playing' ? '暂停' : speechStatus === 'paused' ? '继续' : '朗读' }}</span>
+                  </button>
+
+                  <button
+                    v-if="speechSupported && speechStatus !== 'idle'"
+                    type="button"
+                    class="knowledge-export-trigger inline-flex h-[30px] items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-2.5 text-slate-500 transition hover:border-slate-300 hover:text-slate-800"
+                    title="停止朗读"
+                    aria-label="停止朗读"
+                    @click="stopSpeech"
+                  >
+                    <svg class="h-3 w-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="6" width="12" height="12" rx="2" />
+                    </svg>
+                  </button>
+
+                  <ReadingSettingsPanel />
+
                   <div ref="exportWrapperRef" class="relative">
                     <button
                       type="button"
@@ -680,6 +987,133 @@ onBeforeUnmount(() => {
                           </svg>
                           <span>{{ option.label }}</span>
                           <span class="knowledge-export-item-ext ml-auto text-[10px] uppercase tracking-wide text-slate-400">{{ option.extension }}</span>
+                        </button>
+                      </div>
+                    </Transition>
+                  </div>
+
+                  <div ref="shareWrapperRef" class="relative">
+                    <button
+                      type="button"
+                      class="knowledge-export-trigger inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                      :aria-expanded="isShareOpen"
+                      aria-haspopup="menu"
+                      @click="toggleShareMenu"
+                    >
+                      <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="18" cy="5" r="3" />
+                        <circle cx="6" cy="12" r="3" />
+                        <circle cx="18" cy="19" r="3" />
+                        <line x1="8.6" y1="10.5" x2="15.4" y2="6.5" />
+                        <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" />
+                      </svg>
+                      <span>分享</span>
+                      <svg
+                        class="h-3 w-3 transition-transform"
+                        :class="isShareOpen ? 'rotate-180' : ''"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="6 9 12 15 18 9" />
+                      </svg>
+                    </button>
+
+                    <Transition name="knowledge-export-fade">
+                      <div
+                        v-if="isShareOpen"
+                        class="knowledge-export-menu absolute right-0 top-full z-20 mt-2 w-44 overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-lg shadow-slate-200/60"
+                        role="menu"
+                      >
+                        <button
+                          type="button"
+                          class="knowledge-export-item flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                          role="menuitem"
+                          @click="copyShareLink"
+                        >
+                          <svg class="h-3.5 w-3.5 flex-none text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M10 13a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 4.9" />
+                            <path d="M14 11a5 5 0 0 0-7.1 0l-2.4 2.4a5 5 0 0 0 7.1 7.1L13 19.1" />
+                          </svg>
+                          <span>复制链接</span>
+                        </button>
+                        <button
+                          v-if="canNativeShare"
+                          type="button"
+                          class="knowledge-export-item flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                          role="menuitem"
+                          @click="shareNative"
+                        >
+                          <svg class="h-3.5 w-3.5 flex-none text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="16" rx="2" />
+                            <path d="M12 16V8" />
+                            <path d="m8 12 4-4 4 4" />
+                          </svg>
+                          <span>系统分享</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="knowledge-export-item flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                          role="menuitem"
+                          @click="shareToQq"
+                        >
+                          <span
+                            class="flex h-4 w-4 flex-none items-center justify-center rounded-full text-[9px] font-bold leading-none text-white"
+                            style="background: #12b7f5"
+                            aria-hidden="true"
+                          >
+                            Q
+                          </span>
+                          <span>分享到 QQ</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="knowledge-export-item flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                          role="menuitem"
+                          @click="shareToIm('微信')"
+                        >
+                          <span
+                            class="flex h-4 w-4 flex-none items-center justify-center rounded-full text-[9px] font-bold leading-none text-white"
+                            style="background: #07c160"
+                            aria-hidden="true"
+                          >
+                            微
+                          </span>
+                          <span>分享到微信</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="knowledge-export-item flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                          role="menuitem"
+                          @click="shareToIm('飞书')"
+                        >
+                          <span
+                            class="flex h-4 w-4 flex-none items-center justify-center rounded-full text-[9px] font-bold leading-none text-white"
+                            style="background: #3370ff"
+                            aria-hidden="true"
+                          >
+                            飞
+                          </span>
+                          <span>分享到飞书</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="knowledge-export-item flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-xs text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                          role="menuitem"
+                          @click="shareToIm('钉钉')"
+                        >
+                          <span
+                            class="flex h-4 w-4 flex-none items-center justify-center rounded-full text-[9px] font-bold leading-none text-white"
+                            style="background: #0089ff"
+                            aria-hidden="true"
+                          >
+                            钉
+                          </span>
+                          <span>分享到钉钉</span>
                         </button>
                       </div>
                     </Transition>
@@ -803,7 +1237,9 @@ onBeforeUnmount(() => {
               </div>
               <div
                 v-else
+                ref="markdownBodyRef"
                 class="markdown-body knowledge-markdown"
+                :style="readingContentStyle"
                 v-html="renderedContent"
                 @click="handleArticleClick"
               />
@@ -843,5 +1279,30 @@ onBeforeUnmount(() => {
       :alt="lightbox.alt"
       @close="lightbox.open = false"
     />
+
+    <!-- 选中文字后的 AI 解释入口：Teleport 到 body，避免文章容器的定位/溢出影响 -->
+    <Teleport to="body">
+      <button
+        v-if="selectionAi.visible"
+        type="button"
+        class="fixed z-[60] -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-medium shadow-lg transition hover:opacity-90"
+        :style="{
+          left: `${selectionAi.x}px`,
+          top: `${selectionAi.y - 44}px`,
+          background: 'var(--color-text-strong)',
+          color: 'var(--color-bg-secondary)',
+        }"
+        @mousedown.prevent
+        @click="explainSelection"
+      >
+        <span class="inline-flex items-center gap-1.5">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+            <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+          </svg>
+          AI 解释
+        </span>
+      </button>
+    </Teleport>
   </div>
 </template>

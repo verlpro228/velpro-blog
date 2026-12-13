@@ -38,6 +38,17 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        // :tag 可选：/tags 为标签索引，/tags/:tag 为该标签下的文档（独立 URL，便于分享与收录）
+        path: 'tags/:tag?',
+        name: 'tags',
+        component: () => import('@/views/TagsView.vue'),
+        meta: {
+          title: '标签',
+          navPath: '/tags',
+          description: '按标签浏览技术知识库：Vue、React、TypeScript、工程化与面试题等主题一键聚合。',
+        },
+      },
+      {
         path: 'stats',
         name: 'stats',
         component: () => import('@/views/StatsView.vue'),

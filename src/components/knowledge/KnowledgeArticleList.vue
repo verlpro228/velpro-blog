@@ -11,12 +11,19 @@ const props = defineProps<{
   keyword: string
   resultText: string
   loadError?: boolean
+  total?: number
+  // 分类筛选：name 为空字符串表示「全部」
+  categories?: Array<{ name: string; count: number }>
+  activeCategory?: string
+  hasMore?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:keyword': [value: string]
+  'update:category': [value: string]
   select: [docId: string]
   retry: []
+  'load-more': []
 }>()
 
 // 标签可点击筛选：阻断冒泡，避免触发卡片本身的"选中文档"
@@ -73,10 +80,44 @@ function isSnippetHit(doc: SearchableDoc) {
         <span
             class="knowledge-sidebar-count inline-flex min-w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600"
         >
-          {{ docs.length }}
+          {{ total ?? docs.length }}
         </span>
       </div>
       <p class="knowledge-sidebar-copy mt-1 truncate text-xs leading-5 text-gray-500">{{ resultText }}</p>
+
+      <!-- 分类筛选：横向滚动，避免窄侧栏被多分类撑高 -->
+      <div
+        v-if="categories && categories.length"
+        class="knowledge-category-filter mt-3 flex gap-1.5 overflow-x-auto pb-1"
+      >
+        <button
+          type="button"
+          class="knowledge-category-pill shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition"
+          :class="
+            !activeCategory
+              ? 'is-active border-[#0891b2]/30 bg-[#0891b2]/10 text-[#0891b2]'
+              : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800'
+          "
+          @click="emit('update:category', '')"
+        >
+          全部
+        </button>
+        <button
+          v-for="category in categories"
+          :key="category.name"
+          type="button"
+          class="knowledge-category-pill shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition"
+          :class="
+            activeCategory === category.name
+              ? 'is-active border-[#0891b2]/30 bg-[#0891b2]/10 text-[#0891b2]'
+              : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-800'
+          "
+          @click="emit('update:category', activeCategory === category.name ? '' : category.name)"
+        >
+          {{ category.name }}
+          <span class="ml-1 text-[10px] tabular-nums opacity-70">{{ category.count }}</span>
+        </button>
+      </div>
 
       <!-- 列表撑满左栏剩余高度，文档多时内部滚动（小屏限高） -->
       <div class="mt-4 xl:min-h-0 xl:flex-1">
@@ -90,8 +131,8 @@ function isSnippetHit(doc: SearchableDoc) {
           </div>
         </div>
 
+        <template v-else-if="docs.length">
         <div
-          v-else-if="docs.length"
           class="knowledge-doc-list max-h-[420px] space-y-2.5 overflow-y-auto pr-1 xl:h-full xl:max-h-none"
         >
           <button
@@ -100,22 +141,36 @@ function isSnippetHit(doc: SearchableDoc) {
             class="knowledge-list-item w-full rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-left transition duration-200 hover:-translate-y-0.5 hover:bg-gray-50 hover:shadow-sm"
             :class="
               activeDocId === doc.id
-                ? 'is-active border-blue-100 border-l-4 border-l-blue-500 bg-blue-50 shadow-sm'
+                ? 'is-active border-[#0891b2]/20 border-l-4 border-l-[#0891b2] bg-[#0891b2]/5 shadow-sm'
                 : ''
             "
             @click="emit('select', doc.id)"
           >
             <div class="flex items-center justify-between gap-3">
-              <h3
-                class="knowledge-list-item-title min-w-0 flex-1 truncate text-sm font-medium leading-5"
-                :class="activeDocId === doc.id ? 'text-blue-950' : 'text-gray-900'"
-              >
-                {{ doc.title }}
-              </h3>
+              <div class="flex min-w-0 flex-1 items-center gap-1.5">
+                <span
+                  v-if="doc.pinned"
+                  class="knowledge-list-pin shrink-0 rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-amber-600"
+                >
+                  置顶
+                </span>
+                <h3
+                  class="knowledge-list-item-title min-w-0 flex-1 truncate text-sm font-medium leading-5"
+                  :class="activeDocId === doc.id ? 'text-cyan-950' : 'text-gray-900'"
+                >
+                  {{ doc.title }}
+                </h3>
+              </div>
               <span class="knowledge-list-item-date shrink-0 text-[11px] text-gray-400">{{ doc.createTime }}</span>
             </div>
 
             <div class="mt-1.5 flex h-[22px] flex-wrap gap-1.5 overflow-hidden">
+              <span
+                v-if="doc.category"
+                class="knowledge-list-chip rounded-md border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[10px] leading-4 text-cyan-700"
+              >
+                {{ doc.category }}
+              </span>
               <!-- button 内不允许再嵌交互元素，标签用 span 承载点击 -->
               <span
                 v-for="tag in doc.tags"
@@ -137,7 +192,17 @@ function isSnippetHit(doc: SearchableDoc) {
               </span>
             </div>
           </button>
+
+          <button
+            v-if="hasMore"
+            type="button"
+            class="knowledge-load-more w-full rounded-full border border-slate-200 bg-white px-4 py-1.5 text-xs font-medium text-slate-500 transition hover:border-slate-300 hover:text-slate-800"
+            @click="emit('load-more')"
+          >
+            加载更多
+          </button>
         </div>
+        </template>
 
         <div v-else-if="loadError" class="knowledge-error-box mt-6 rounded-2xl border px-4 py-6 text-center">
           <p class="text-sm font-semibold">文档加载失败</p>

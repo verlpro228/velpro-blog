@@ -111,7 +111,7 @@ export function useAiSummary() {
         return
       }
 
-      aiSummaryError.value = error instanceof Error ? error.message : '生成失败，请稍后重试'
+      aiSummaryError.value = 'AI 服务暂时不可用，请稍后重试。'
       aiSummaryState.value = 'error'
     }
   }

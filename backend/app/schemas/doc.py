@@ -8,7 +8,9 @@ class DocMutationPayload(BaseModel):
     summary: str = ""
     content: str = ""
     tags: list[str] = []
+    category: str = Field(default="", max_length=64)
     status: Literal["published", "draft"] = "published"
+    pinned: bool = False
 
 
 class LikePayload(BaseModel):

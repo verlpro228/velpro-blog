@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   theme: 'velpro_blog_theme',
   aiAssistantPos: 'velpro_blog_ai_assistant_pos',
   aiSummaryFabPos: 'velpro_blog_ai_summary_fab_pos',
+  readingSettings: 'velpro_blog_reading_settings',
 } as const
 
 // 文档互动去重：点赞全局只记一次（localStorage），浏览量每个浏览器会话只记一次（sessionStorage）
@@ -32,6 +33,7 @@ export const NAVIGATION_ITEMS = [
   { label: '首页', path: '/' },
   { label: '知识库', path: '/knowledge' },
   { label: '归档', path: '/archive' },
+  { label: '标签', path: '/tags' },
   { label: '统计', path: '/stats' },
   { label: '项目展示', path: '/projects' },
   { label: '关于', path: '/about' },

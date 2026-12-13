@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppAnalogClock from '@/components/common/AppAnalogClock.vue'
 import { NAVIGATION_ITEMS } from '@/constants/app'
 import { useAuth } from '@/hooks/useAuth'
 import { useTheme } from '@/hooks/useTheme'
@@ -37,6 +38,9 @@ const themeActionLabel = computed(() => (isDark.value ? '切换浅色模式' : '
             <p class="app-overline hidden text-[10px] uppercase tracking-[0.28em] sm:block">技术知识博客</p>
             <h1 class="app-heading truncate text-base font-semibold sm:text-lg">Velpro Blog</h1>
           </div>
+
+          <!-- 实时时钟：lg 起展示，悬停显示数字时间 -->
+          <AppAnalogClock />
         </div>
 
         <!-- lg（1024px）起展示桌面导航：平板竖屏（768~1023）放不下完整菜单，沿用下方胶囊行；
