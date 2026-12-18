@@ -12,7 +12,7 @@ const router = useRouter()
 const userStore = useUserStore()
 const { logout } = useAuth()
 const { isDark, toggleTheme } = useTheme()
-const githubUrl = 'https://github.com/verlpro228/velpro-blog'
+const githubUrl = 'https://github.com/verlpro228'
 
 // 通知 AppCommandPalette（挂载于 BaseLayout）打开全局搜索
 const openCommandPalette = () => {
@@ -76,8 +76,8 @@ const themeActionLabel = computed(() => (isDark.value ? '切换浅色模式' : '
             :href="githubUrl"
             target="_blank"
             rel="noreferrer"
-            aria-label="打开 GitHub 仓库"
-            title="打开 GitHub 仓库"
+            aria-label="打开 GitHub 主页"
+            title="打开 GitHub 主页"
           >
             <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true">
               <path

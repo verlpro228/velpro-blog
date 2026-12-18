@@ -43,6 +43,7 @@ declare module 'vue' {
     ElTabs: typeof import('element-plus/es')['ElTabs']
     ElTag: typeof import('element-plus/es')['ElTag']
     ElUpload: typeof import('element-plus/es')['ElUpload']
+    HeroWaveBackdrop: typeof import('./components/home/HeroWaveBackdrop.vue')['default']
     HomeHeroSection: typeof import('./components/home/HomeHeroSection.vue')['default']
     HomeHighlightsSection: typeof import('./components/home/HomeHighlightsSection.vue')['default']
     HomeStorySection: typeof import('./components/home/HomeStorySection.vue')['default']

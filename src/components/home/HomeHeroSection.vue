@@ -4,6 +4,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { useCountUp } from "@/hooks/useCountUp";
 import { useDocsStore } from "@/store/modules/docs";
 import { useProjectsStore } from "@/store/modules/projects";
+import HeroWaveBackdrop from "@/components/home/HeroWaveBackdrop.vue";
 
 // 知识星球是 three.js WebGL 场景：移动端（<768px）直接卸载，避免不可见时仍占用 GPU 渲染；平板与桌面正常显示
 const showGalaxy = useMediaQuery("(min-width: 768px)");
@@ -126,6 +127,9 @@ async function fetchHitokoto() {
 
 <template>
   <section class="relative px-4 pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-10 md:pb-24">
+    <!-- 纯装饰波纹背景：绝对定位在最底层，不参与布局、不接收点击、不被 GSAP 选中 -->
+    <HeroWaveBackdrop />
+
     <div
       class="home-orb pointer-events-none absolute left-[8%] top-10 h-32 w-32 rounded-full bg-cyan-400/15 blur-3xl sm:top-12 sm:h-52 sm:w-52"
     />
@@ -134,7 +138,7 @@ async function fetchHitokoto() {
     />
 
     <div
-      class="hero-stage mx-auto grid max-w-7xl items-center gap-10 sm:gap-14 lg:grid-cols-[1.12fr_0.88fr]"
+      class="hero-stage relative z-10 mx-auto grid max-w-7xl items-center gap-10 sm:gap-14 lg:grid-cols-[1.12fr_0.88fr]"
     >
       <div>
         <p
