@@ -4,7 +4,7 @@
 
 **Vue 3 + FastAPI 打造的现代全栈个人博客**
 
-知识库 · 全文检索 · AI 总结与问答 · 数据看板 · 3D 知识星球 · 一次部署
+知识库 · 全文检索 · AI 总结与问答 · 数据看板 · 3D 苔玉场景 · 一次部署
 
 [在线演示](https://www.velpro.xyz) · [快速开始](#-快速开始) · [架构设计](#-全栈架构) · [API 概览](#-api-概览) · [路线图](#-路线图)
 
@@ -24,7 +24,7 @@
 
 Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负责内容呈现与阅读体验，后台提供完整的内容管理（CMS），后端以 REST API 支撑数据与 AI 能力。整个项目保持**单一仓库、一次部署**——前端静态资源与后端 Serverless 函数由同一平台托管，天然同域，无需额外跨域配置。
 
-- **前台** — 首页、知识库、归档、标签、站点统计、项目展示、个人介绍、留言板、友链九大页面，GSAP 滚动动画与 WebGL 背景
+- **前台** — 首页、知识库、归档、标签、站点统计、项目展示、个人介绍、留言板、友链九大页面，GSAP 滚动动画与 3D 苔玉场景
 - **知识库** — Markdown 渲染与代码高亮、全文模糊搜索、分类筛选、目录导航、阅读排版调节、全文朗读、选段 AI 解释、上下篇导航、评论互动、阅读数据与多格式导出
 - **AI 能力** — 流式对话助手支持**边读边问**（自动注入当前文章上下文），文章支持一键 **AI 要点总结**；API Key 仅存服务端
 - **后台 CMS** — 数据看板与文档、项目、介绍三大内容模块可视化编辑，支持草稿与发布状态、图片上传压缩、项目展示开关，写作即发布
@@ -34,18 +34,29 @@ Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负�
 
 > 直接访问 [在线演示](https://www.velpro.xyz) 查看实际效果。
 
-<!-- 如需在 README 中展示截图：截取「首页 / 知识库 / 文档编辑器」页面，放入 docs/screenshots/ 目录后取消下方注释 -->
-<!--
-| 首页 | 知识库 | 文档编辑器 |
-| :---: | :---: | :---: |
-| ![](docs/screenshots/home.png) | ![](docs/screenshots/knowledge.png) | ![](docs/screenshots/editor.png) |
--->
+### 首页
+
+![首页预览：Velpro Blog 首页](docs/screenshots/home.png)
+
+### 首页（深色模式）
+
+![首页预览：Velpro Blog 深色模式](docs/screenshots/home-dark.png)
+
+### 知识库
+
+![知识库预览：文档列表、目录导航与正文阅读](docs/screenshots/knowledge.png)
+
+### 知识库（深色模式）
+
+![知识库预览：深色模式下的文档阅读与代码高亮](docs/screenshots/knowledge-dark.png)
+
+<!-- 后续截图可继续放在 docs/screenshots/ 下并按页面命名 -->
 
 ## ✨ 特性
 
 ### 前台展示
 
-- **首页** — 动态 Hero + **Three.js 写实地球**（NASA 贴图 + 云层 + 大气辉光，知识标签随球自转、悬停预览、点击直达对应文章）+ 实时站点统计（数字滚动，数据未就绪时显示波点占位），GSAP 滚动动画与悬停交互
+- **首页** — 动态 Hero + **Kokedama 苔玉实时互动场景**（单文件内联构建 + `sandbox="allow-scripts"` iframe 隔离在独立进程，保留拖拽苔球摇摆与刷叶飘落交互；精简掉水珠、浮尘、房间光照烘焙与多通道后期以降低首帧成本；首屏海报占位、场景出帧后淡入，离屏自动暂停；MIT 协议见「第三方致谢」）+ 多色波形背景 + 实时站点统计（数字滚动，数据未就绪时显示波点占位），GSAP 滚动动画与悬停交互
 - **液态玻璃视觉** — 顶部导航（玻璃胶囊选中态）、统计/特性/路径卡片、Hero 按钮统一采用半透明模糊玻璃质感，深浅色分别适配
 - **站点统计页** — `/stats` 面向访客的公开数据透明页：内容规模、总浏览/点赞、浏览量 Top 10、标签分布、近 12 个月产出趋势（实时查询，接口禁缓存）
 - **知识库** — Fuse.js 全文检索（标题 / 标签 / 分类 / **正文**，命中片段高亮预览）、分类筛选与列表「加载更多」、置顶与最后更新时间、Markdown 渲染与代码高亮、目录导航（TOC，小屏内嵌折叠 / 大屏右侧吸附）、阅读进度追踪、断点续读、代码一键复制、图片灯箱、上一篇/下一篇与相关阅读
@@ -60,7 +71,7 @@ Velpro Blog 是一个**前后端一体的全栈个人博客系统**：前台负�
 - **多格式导出** — 任意文档一键导出 Markdown / PDF / JSON；PDF 由前端按 A4 分页合成，避免跨页截断文字
 - **项目展示** — 分类筛选与模糊搜索、卡片式项目介绍，涵盖技术栈、角色职责、核心功能、交付成果与量化指标
 - **个人介绍** — 个人简介、技能树、项目经验、教育背景、成长路径、联系方式
-- **响应式与深色模式** — 移动端 / 平板 / 桌面全断点适配：导航按断点在桌面单行与胶囊双行间切换、统计卡小屏同行显示、移动端自动卸载 WebGL 地球节省 GPU；深色模式采用 GitHub Dark 风格底色（非纯黑），ECharts 图表文字、悬浮气泡、编辑器实时预览等全部按主题适配
+- **响应式与深色模式** — 移动端 / 平板 / 桌面全断点适配：导航按断点在桌面单行与胶囊双行间切换、统计卡小屏同行显示、移动端自动卸载苔玉 WebGL 场景节省 GPU；深色模式采用 GitHub Dark 风格底色（非纯黑），ECharts 图表文字、悬浮气泡、编辑器实时预览等全部按主题适配
 
 ### 后台 CMS
 
@@ -129,7 +140,7 @@ flowchart LR
 | ECharts                                      | ^6.1           | 后台数据看板可视化（按需引入）  |
 | html2canvas-pro + jsPDF                      | ^2.4 / ^4.2    | 前端按 A4 分页合成 PDF 导出     |
 | GSAP                                         | ^3.15          | 专业动画库                      |
-| Three.js                                     | ^0.183         | 首页「知识星球」3D 场景（自研，懒加载） |
+| Kokedama                                     | MIT（静态产物）| 首页右侧苔玉实时互动场景（单文件内联 + sandbox iframe 隔离） |
 | @vueuse/core                                 | ^14.2          | Vue Composition API 工具集      |
 | pinia-plugin-persistedstate                  | ^4.7           | Pinia 状态持久化                |
 
@@ -351,7 +362,7 @@ velpro-blog/
 │   │   └── main.py           # 应用装配：中间件 / 异常处理 / 路由注册 / 生命周期
 │   └── certs/                # 数据库 CA 证书目录
 ├── scripts/                  # 数据脚本（静态文档种子 / 导出 / 导入 / 数据库迁移 / 备份）
-├── public/                   # 静态资源（含 robots.txt 与分享配图 og-cover.jpg）
+├── public/                   # 静态资源（robots.txt / 分享配图 / kokedama 苔玉场景与许可文件）
 ├── src/
 │   ├── api/                  # Axios 封装（http.ts）与接口模块（auth / docs / ai / projects / links / profile / stats / reading）
 │   ├── components/           # 公共组件（common / home / knowledge / admin）
@@ -371,6 +382,7 @@ velpro-blog/
 │       ├── ci.yml            # 推送 / PR 触发类型检查、构建与后端语法检查
 │       └── backup.yml        # 每周自动备份数据库内容并提交到 backups/
 ├── backups/                  # 数据库内容备份（由 backup.yml 生成，自动提交）
+├── docs/                     # README 截图与文档素材
 ├── .env.example              # 环境变量模板
 ├── requirements.txt          # Python 依赖
 ├── vercel.json               # Vercel 构建与路由配置
@@ -493,6 +505,7 @@ server {
 - **新接口** — 后端在 `backend/app/routers/` 添加路由、`schemas.py` 定义模型；前端在 `src/api/modules/` 添加模块、`src/types/` 补充类型
 - **状态管理** — Pinia Store 放 `src/store/modules/`，可通过 `persist` 配置持久化字段
 - **数据模型** — 新增表时在 `backend/app/models/` 下定义（并在 `__init__.py` 导出），启动时自动建表（生产环境建议引入迁移工具）
+- **首页苔玉场景** — `src/components/home/HeroKokedama.vue` 通过 `sandbox="allow-scripts"` iframe 加载单文件内联的 `public/kokedama/index.html`（内联 Kokedama 构建产物，opaque origin 隔离主线程），`public/kokedama/poster.png` 为启动海报；如需修改场景请参考上游源码重新构建并保留 `public/kokedama/LICENSE` 与 `public/kokedama/licenses/` 下的许可文件
 
 ## 🌐 浏览器支持
 
@@ -513,8 +526,25 @@ server {
 4. 推送分支：`git push origin feature/amazing-feature`
 5. 发起 Pull Request
 
+## 🧾 第三方致谢
+
+### Kokedama 苔玉场景
+
+首页右侧的苔玉（Kokedama）实时互动场景来自 [dotty-little-studio/kokedama](https://github.com/dotty-little-studio/kokedama)，其构建产物位于 `public/kokedama/`，已整理为单文件内联页面并通过 `sandbox="allow-scripts"` iframe 隔离在独立进程中运行；静态海报用于启动占位与不支持 WebGL 时的降级显示。
+
+- **Kokedama** — MIT License，Copyright © 2026 Dotty（dotty-little-studio）
+- 其构建产物中包含的第三方代码同样保留各自许可：
+  - [three.js](https://github.com/mrdoob/three.js) — MIT License
+  - [mrdoob/Codevember 2026](https://github.com/mrdoob/codevember-2026) — MIT License（05 Moss / 16 Spore / 17 Kelp / 19 Erosion）
+  - [Adam Chernick/Codevember 2026](https://github.com/acher249/codevember-2026) — MIT License（14 Tension / 20 Cocoon）
+  - [mediabunny](https://github.com/Vanilagy/mediabunny) — MPL-2.0（未修改使用）
+- 许可证全文见 `public/kokedama/LICENSE` 与 `public/kokedama/licenses/`；部署时请保留这些文件。
+- 如需重新构建或修改该场景，请保留上述版权与许可声明并注明修改内容；如修改了 MPL-2.0 覆盖的文件，需按其要求公开相应源码。
+
 ## 📄 License
 
 本项目基于 MIT 协议开源 © [verlpro228](https://github.com/verlpro228)
 
 > 完整协议文本见仓库根目录 [LICENSE](./LICENSE)。
+>
+> 第三方组件的许可与致谢见上节「第三方致谢」，其协议独立于本项目。

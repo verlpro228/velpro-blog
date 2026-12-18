@@ -8,7 +8,7 @@
         <p class="leading-6">面向开发者日常阅读与记录的技术博客系统</p>
       </div>
       <div class="flex flex-col gap-2 md:items-end">
-        <p class="leading-6">Vue 3 + TypeScript + Pinia + GSAP + Three.js + Markdown</p>
+        <p class="leading-6">Vue 3 + TypeScript + Pinia + GSAP + Tailwind CSS + Markdown</p>
         <div class="flex items-center gap-4">
           <a
             class="app-footer-rss inline-flex items-center gap-1.5 text-xs leading-5 transition hover:opacity-80"

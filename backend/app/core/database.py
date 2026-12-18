@@ -1,4 +1,3 @@
-import os
 import ssl as ssl_lib
 from pathlib import Path
 
@@ -41,9 +40,9 @@ if settings.database_url.startswith("mysql"):
         pool_size=3,  # 常驻连接数（Aiven 免费版连接数有限，保持小池）
         max_overflow=2,  # 峰值额外连接
         pool_recycle=280,  # 在服务端回收空闲连接前主动重建，避免用到被切断的连接
-        # serverless 实例会被冻结/唤醒（池中连接可能已死），需要探活；本地开发
-        # 链路 RTT 高，探活要多花一个网络往返，靠 recycle 兜底即可
-        pool_pre_ping=bool(os.environ.get("VERCEL")),
+        # 本地与 serverless 都开启探活：远端空闲连接被服务端/网络中间设备提前切断时，
+        # 不带 ping 可能拿到半开连接并长时间挂起，进而耗尽连接池。
+        pool_pre_ping=True,
     )
 
 engine = create_engine(

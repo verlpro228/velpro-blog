@@ -77,6 +77,8 @@ const runHeroAnimations = () => {
           opacity: 0,
           duration: 0.6,
           stagger: 0.1,
+          // 清除内联 transform，避免残留位移压缩面板底部间距或盖住 hover 位移
+          clearProps: 'transform',
         },
         '-=0.4',
       )

@@ -5,9 +5,10 @@ import { useCountUp } from "@/hooks/useCountUp";
 import { useDocsStore } from "@/store/modules/docs";
 import { useProjectsStore } from "@/store/modules/projects";
 import HeroWaveBackdrop from "@/components/home/HeroWaveBackdrop.vue";
+import HeroKokedama from "@/components/home/HeroKokedama.vue";
 
-// 知识星球是 three.js WebGL 场景：移动端（<768px）直接卸载，避免不可见时仍占用 GPU 渲染；平板与桌面正常显示
-const showGalaxy = useMediaQuery("(min-width: 768px)");
+// 苔玉是 WebGPU/WebGL 场景：移动端（<768px）直接卸载，避免不可见时仍占用 GPU 渲染；平板与桌面正常显示
+const showKokedamaPanel = useMediaQuery("(min-width: 768px)");
 
 const heroTitle = "阅读 · 检索 · 对话";
 const heroChars = Array.from(heroTitle);
@@ -93,9 +94,10 @@ onMounted(() => {
 });
 
 // ===== 一言卡片：hitokoto 免费接口（文学/诗词/哲学分类），失败静默降级为内置语录 =====
-const hitokoto = ref({ text: "", from: "" });
-const hitokotoLoading = ref(false);
 const FALLBACK_QUOTE = { text: "把每一件简单的事做好，就是不简单。", from: "站点寄语" };
+// 先用内置语录占位，避免接口返回前卡片只显示一个省略号
+const hitokoto = ref({ ...FALLBACK_QUOTE });
+const hitokotoLoading = ref(false);
 
 async function fetchHitokoto() {
   hitokotoLoading.value = true;
@@ -144,7 +146,7 @@ async function fetchHitokoto() {
         <p
           class="app-overline hero-copy mb-3 text-[11px] font-semibold uppercase tracking-[0.24em] sm:mb-4 sm:text-xs sm:tracking-[0.38em]"
         >
-          前端开发工程师 · 全栈自研技术博客
+          AI全栈开发工程师 · 自研技术博客
         </p>
         <h1
           class="app-heading mb-5 max-w-4xl text-4xl font-semibold leading-tight tracking-tight sm:mb-6 sm:text-5xl md:text-7xl"
@@ -267,46 +269,46 @@ async function fetchHitokoto() {
         </div>
       </div>
 
-      <div
-        class="app-panel hero-panel relative rounded-[1.75rem] p-5 backdrop-blur sm:rounded-[2rem] sm:p-8"
-      >
-        <div class="mb-6 flex items-center gap-3">
-          <div class="h-3 w-3 rounded-full bg-rose-400" />
-          <div class="h-3 w-3 rounded-full bg-amber-400" />
-          <div class="h-3 w-3 rounded-full bg-emerald-400" />
-        </div>
-
-        <div class="space-y-5">
-          <div
-            v-if="showGalaxy"
-            class="floating-panel overflow-hidden rounded-[1.75rem] border border-cyan-400/20 bg-cyan-400/10"
-          >
-            <KnowledgeGalaxy class="hero-galaxy" />
+      <div class="hero-panel relative">
+        <div
+          class="hero-panel-card app-panel rounded-[1.75rem] p-5 backdrop-blur sm:rounded-[2rem] sm:p-8"
+        >
+          <div class="mb-6 flex items-center gap-3">
+            <div class="h-3 w-3 rounded-full bg-rose-400" />
+            <div class="h-3 w-3 rounded-full bg-amber-400" />
+            <div class="h-3 w-3 rounded-full bg-emerald-400" />
           </div>
 
-          <div class="grid gap-4 sm:grid-cols-2">
-            <div class="app-card-strong floating-panel rounded-[1.5rem] p-5">
-              <p class="app-caption text-sm">交互动效</p>
-              <p class="app-heading mt-2 text-2xl font-semibold">
-                GSAP + ScrollTrigger
-              </p>
+          <div class="space-y-5">
+            <div
+              v-if="showKokedamaPanel"
+              class="floating-panel overflow-hidden rounded-[1.75rem]"
+            >
+              <HeroKokedama class="hero-kokedama-slot" />
             </div>
-            <div class="app-card-strong floating-panel rounded-[1.5rem] p-5">
-              <p class="app-caption text-sm">内容引擎</p>
-              <p class="app-heading mt-2 text-2xl font-semibold">
-                Markdown CMS
-              </p>
-            </div>
-          </div>
 
-          <div
-            class="app-card-strong floating-panel rounded-[1.5rem] p-5 sm:mb-10"
-          >
-            <p class="app-caption text-sm">AI 助手</p>
-            <p class="app-copy mt-3 text-base leading-7">
-              内置大模型助手，通过 SSE
-              流式返回，支持多轮追问与随时终止；接口密钥仅保存在服务端，不会暴露给浏览器。
-            </p>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div class="app-card-strong floating-panel rounded-[1.5rem] p-5">
+                <p class="app-caption text-sm">交互动效</p>
+                <p class="app-heading mt-2 text-2xl font-semibold">
+                  GSAP + ScrollTrigger
+                </p>
+              </div>
+              <div class="app-card-strong floating-panel rounded-[1.5rem] p-5">
+                <p class="app-caption text-sm">内容引擎</p>
+                <p class="app-heading mt-2 text-2xl font-semibold">
+                  Markdown CMS
+                </p>
+              </div>
+            </div>
+
+            <div class="app-card-strong floating-panel rounded-[1.5rem] p-5">
+              <p class="app-caption text-sm">AI 助手</p>
+              <p class="app-copy mt-3 text-base leading-7">
+                内置大模型助手，通过 SSE
+                流式返回，支持多轮追问与随时终止；接口密钥仅保存在服务端，不会暴露给浏览器。
+              </p>
+            </div>
           </div>
         </div>
       </div>
@@ -483,25 +485,49 @@ async function fetchHitokoto() {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-/* 星图容器：保留原 Vanta 面板的深蓝渐变作为降级底，星图画布叠加其上 */
-.hero-galaxy {
+/* 右侧主面板：与 hero-metric / hero-quote 同一套玻璃阴影与悬浮反馈 */
+.hero-panel-card {
+  box-shadow:
+    0 18px 44px rgba(15, 42, 80, 0.14),
+    0 6px 16px rgba(15, 42, 80, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  transition:
+    transform 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.3s ease;
+}
+
+.hero-panel-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    0 28px 56px rgba(15, 42, 80, 0.2),
+    0 10px 24px rgba(15, 42, 80, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+:root.theme-dark .hero-panel-card {
+  border-color: rgba(148, 197, 255, 0.14);
+  box-shadow:
+    0 24px 60px rgba(2, 6, 23, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+:root.theme-dark .hero-panel-card:hover {
+  border-color: rgba(148, 197, 255, 0.28);
+  box-shadow:
+    0 30px 68px rgba(2, 6, 23, 0.5),
+    0 10px 24px rgba(2, 6, 23, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* 首页苔玉场景容器：保持 4:3 比例，圆角与外层面板对齐 */
+.hero-kokedama-slot {
   position: relative;
   aspect-ratio: 4 / 3;
   width: 100%;
   overflow: hidden;
   border-radius: 1.5rem;
-  background:
-    radial-gradient(
-      ellipse at 24% 22%,
-      rgba(56, 130, 190, 0.22),
-      transparent 42%
-    ),
-    radial-gradient(
-      ellipse at 78% 80%,
-      rgba(14, 116, 144, 0.16),
-      transparent 46%
-    ),
-    linear-gradient(160deg, #071226 0%, #050b1a 55%, #030814 100%);
 }
 
 /* 统计卡加载态：三个跳跃点（波点），数据就绪后切换为滚动数字 */
