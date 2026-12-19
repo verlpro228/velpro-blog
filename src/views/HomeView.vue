@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue'
-import { usePreferredReducedMotion, useWindowSize } from '@vueuse/core'
+import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch, type ComponentPublicInstance } from 'vue'
+import { useWindowSize } from '@vueuse/core'
 import HomeHeroSection from '@/components/home/HomeHeroSection.vue'
 import { useGsap } from '@/hooks/useGsap'
 import { useScrollAnimation } from '@/hooks/useScrollAnimation'
@@ -10,7 +10,11 @@ const HomeStorySection = defineAsyncComponent(() => import('@/components/home/Ho
 
 const pageRef = ref<HTMLElement | null>(null)
 const showDeferredSections = ref(false)
-const preferredReducedMotion = usePreferredReducedMotion()
+// 异步区块真正挂载后再绑定 ScrollTrigger：defineAsyncComponent 需要等 chunk 加载，
+// 仅 nextTick 时 DOM 里还没有 .feature-card / .story-card，GSAP 会选择不到目标
+const highlightsRef = ref<ComponentPublicInstance | null>(null)
+const storyRef = ref<ComponentPublicInstance | null>(null)
+let deferredAnimationBound = false
 const { width } = useWindowSize()
 const { gsap, ScrollTrigger } = useGsap()
 const { fadeInUp, staggerReveal, createParallax } = useScrollAnimation()
@@ -20,7 +24,7 @@ let idleHandle: number | null = null
 let timeoutHandle: ReturnType<typeof setTimeout> | null = null
 
 const runHeroAnimations = () => {
-  if (!pageRef.value || preferredReducedMotion.value === 'reduce') {
+  if (!pageRef.value) {
     return
   }
 
@@ -96,7 +100,7 @@ const runHeroAnimations = () => {
 }
 
 const runDeferredAnimations = () => {
-  if (!pageRef.value || preferredReducedMotion.value === 'reduce') {
+  if (!pageRef.value) {
     return
   }
 
@@ -104,7 +108,7 @@ const runDeferredAnimations = () => {
     staggerReveal('.feature-card', '.feature-card')
     staggerReveal('.story-card', '.scroll-reveal')
 
-    gsap.utils.toArray<HTMLElement>('.scroll-reveal').forEach((item:any) => {
+    gsap.utils.toArray<HTMLElement>('.scroll-reveal').forEach((item: any) => {
       fadeInUp(item, item)
     })
   }, pageRef.value)
@@ -113,22 +117,38 @@ const runDeferredAnimations = () => {
   ScrollTrigger.refresh()
 }
 
+const bindDeferredAnimations = async () => {
+  if (deferredAnimationBound || !highlightsRef.value || !storyRef.value) {
+    return
+  }
+
+  deferredAnimationBound = true
+  await nextTick()
+  runDeferredAnimations()
+}
+
+watch(
+  [highlightsRef, storyRef],
+  () => {
+    void bindDeferredAnimations()
+  },
+  { flush: 'post' },
+)
+
 const scheduleDeferredSections = () => {
-  const activate = async () => {
+  const activate = () => {
     showDeferredSections.value = true
-    await nextTick()
-    runDeferredAnimations()
   }
 
   if ('requestIdleCallback' in window) {
     idleHandle = globalThis.requestIdleCallback(() => {
-      void activate()
+      activate()
     }, { timeout: 900 })
     return
   }
 
   timeoutHandle = globalThis.setTimeout(() => {
-    void activate()
+    activate()
   }, 180)
 }
 
@@ -155,8 +175,8 @@ onUnmounted(() => {
     <HomeHeroSection />
 
     <template v-if="showDeferredSections">
-      <HomeHighlightsSection />
-      <HomeStorySection />
+      <HomeHighlightsSection ref="highlightsRef" />
+      <HomeStorySection ref="storyRef" />
     </template>
   </div>
 </template>

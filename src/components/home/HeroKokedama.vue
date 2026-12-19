@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { usePreferredReducedMotion } from "@vueuse/core";
 
 // Kokedama（苔玉）实时互动场景：MIT 开源作品 dotty-little-studio/kokedama
 // 页面为单文件内联构建（public/kokedama/index.html），配合 sandbox="allow-scripts"
@@ -13,8 +12,6 @@ const rootRef = ref<HTMLElement | null>(null);
 const iframeRef = ref<HTMLIFrameElement | null>(null);
 const iframeSrc = ref("");
 const liveReady = ref(false);
-const preferredReducedMotion = usePreferredReducedMotion();
-const isReduced = preferredReducedMotion.value === "reduce";
 
 let observer: IntersectionObserver | null = null;
 let visible = true;
@@ -32,8 +29,7 @@ function handleMessage(event: MessageEvent) {
 }
 
 onMounted(() => {
-  if (isReduced) return;
-
+  // 不再按系统「减少动态效果」跳过场景：首页始终加载实时 3D 苔玉
   iframeSrc.value = IFRAME_SRC;
   window.addEventListener("message", handleMessage);
 

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from "vue";
-import { usePreferredReducedMotion } from "@vueuse/core";
 
 // 纯装饰背景层：不参与布局、不接收指针事件、不被 GSAP 选中。
 // 视觉参考 Velo 首页的多色波形——一条水平基线 + 6 条在中间交汇、两端收敛的细线。
+// 始终播放动画（不跟随系统「减少动态效果」降级）。
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const reducedMotion = usePreferredReducedMotion();
 
 interface WaveLine {
   color: string;
@@ -99,17 +98,13 @@ onMounted(() => {
   intersectionObserver = new IntersectionObserver((entries) => {
     visible = entries[0]?.isIntersecting ?? true;
     // 滚出视口时 rAF 会停止排帧；重新进入时需要显式重启
-    if (visible && reducedMotion.value !== "reduce" && frameId === null) {
+    if (visible && frameId === null) {
       frameId = window.requestAnimationFrame(render);
     }
   });
   intersectionObserver.observe(canvas);
 
-  if (reducedMotion.value === "reduce") {
-    draw(0);
-  } else {
-    frameId = window.requestAnimationFrame(render);
-  }
+  frameId = window.requestAnimationFrame(render);
 });
 
 onUnmounted(() => {

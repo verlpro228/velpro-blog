@@ -566,11 +566,4 @@ async function fetchHitokoto() {
     opacity: 1;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .stat-loading-dots i {
-    animation: none;
-    opacity: 0.55;
-  }
-}
 </style>

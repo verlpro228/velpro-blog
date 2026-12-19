@@ -12,7 +12,7 @@ interface UseCountUpOptions {
  *
  * - 目标值从 null 变为数组时触发一次动画（用于「数据到达后再滚动」的场景）
  * - 目标值回到 null（数据重新加载中）时不改变显示值，由调用方决定占位文案
- * - 系统开启「减弱动态效果」时跳过动画，直接显示终值
+ * - 始终播放滚动动画（不跟随系统「减弱动态效果」降级）
  */
 export function useCountUp(targets: Ref<number[] | null>, options: UseCountUpOptions = {}) {
   const { duration = 1200, once = true } = options
@@ -27,11 +27,6 @@ export function useCountUp(targets: Ref<number[] | null>, options: UseCountUpOpt
       frame = 0
     }
   }
-
-  const prefersReducedMotion = () =>
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   watch(
     targets,
@@ -50,12 +45,6 @@ export function useCountUp(targets: Ref<number[] | null>, options: UseCountUpOpt
       }
 
       played.value = true
-
-      // 降级：不做动画，直接显示终值
-      if (prefersReducedMotion()) {
-        display.value = [...next]
-        return
-      }
 
       const start = performance.now()
       display.value = next.map(() => 0)
